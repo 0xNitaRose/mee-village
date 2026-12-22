@@ -1,0 +1,1785 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light" />
+<link rel="icon" href="data:," />
+<title>MEE Village — Game Pertanian Kambing MEE</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&family=Nunito:wght@500;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  :root{
+    --gold:#f5b921; --gold-d:#c98a0a; --green:#0e5a4a; --green-l:#178a6c;
+    --wood:#7a4a21; --wood-d:#5d3715; --cream:#fff8e7; --ink:#3d2b12;
+    --grass:#6fbf45; --grass-d:#4e9a2e; --red:#d94f3d;
+    --toolbar-h:118px;
+  }
+  html{ scroll-behavior:smooth; }
+  body.locked{ overflow:hidden; height:100dvh; }
+  body.locked #hud, body.locked #layout, body.locked #toolbar, body.locked #watermark{ display:none; }
+  body{
+    margin:0; font-family:'Nunito',system-ui,sans-serif; color:var(--ink);
+    background:linear-gradient(180deg,#7fd0f7 0%,#bdeffb 34%,#a8e063 34.2%,#7ec850 60%,#5da83a 100%);
+    min-height:100dvh;
+    padding-bottom:calc(var(--toolbar-h) + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)) + 14px);
+    overflow-x:hidden;
+  }
+  button{ font-family:inherit; cursor:pointer; border:none; background:none; color:inherit; }
+  button:disabled{ cursor:not-allowed; opacity:.55; }
+  h1,h2,h3{ font-family:'Baloo 2',cursive; margin:0; }
+  .hidden{ display:none !important; }
+
+  /* ---------- HUD ---------- */
+  #hud{
+    position:sticky; top:0; z-index:60;
+    display:flex; align-items:center; gap:8px; flex-wrap:wrap;
+    padding:8px 12px;
+    background:linear-gradient(180deg,rgba(93,55,21,.96),rgba(122,74,33,.94));
+    border-bottom:4px solid var(--wood-d);
+    box-shadow:0 4px 14px rgba(0,0,0,.25);
+  }
+  .level-badge{
+    display:flex; align-items:center; gap:8px; background:var(--cream);
+    border:3px solid var(--gold); border-radius:999px; padding:3px 12px 3px 4px;
+    box-shadow:inset 0 -3px 0 rgba(0,0,0,.08);
+  }
+  .level-star{
+    width:38px;height:38px;border-radius:50%; flex:none;
+    background:radial-gradient(circle at 35% 30%,#ffe89a,var(--gold) 60%,var(--gold-d));
+    display:grid;place-items:center; font-family:'Baloo 2'; font-weight:800; font-size:19px; color:#6b4700;
+    border:2px solid #fff3cf; box-shadow:0 2px 5px rgba(0,0,0,.3);
+  }
+  .xp-wrap{ min-width:104px; }
+  .xp-label{ font-size:11px; font-weight:900; color:#8a6a2f; line-height:1; letter-spacing:.4px; text-transform:uppercase;}
+  .xp-bar{ height:11px; background:#e8dcc0; border-radius:99px; overflow:hidden; margin-top:3px; border:1px solid #d8c69a;}
+  .xp-fill{ height:100%; width:0%; border-radius:99px; background:linear-gradient(90deg,#37c8e8,#1d9fd1); transition:width .5s ease; }
+  .pill{
+    display:flex; align-items:center; gap:6px; background:rgba(255,248,231,.96);
+    border:2px solid rgba(255,255,255,.7); border-radius:999px; padding:5px 12px 5px 7px;
+    font-weight:900; font-size:15px; box-shadow:0 2px 5px rgba(0,0,0,.25); min-height:38px;
+  }
+  .pill svg{ width:22px;height:22px; flex:none; }
+  .pill.bump{ animation:bump .45s ease; }
+  @keyframes bump{ 30%{ transform:scale(1.14);} }
+  .hud-spacer{ flex:1; }
+  .hud-btn{
+    min-height:38px; min-width:44px; padding:5px 12px; border-radius:999px;
+    background:var(--green); color:#fff; font-weight:900; font-size:14px;
+    border:2px solid #0a4236; box-shadow:0 3px 0 #0a4236; display:flex; align-items:center; gap:5px;
+  }
+  .hud-btn:active{ transform:translateY(2px); box-shadow:0 1px 0 #0a4236; }
+  .hud-btn.lang{ background:var(--cream); color:var(--ink); border-color:var(--gold-d); box-shadow:0 3px 0 var(--gold-d); }
+
+  /* ---------- Layout ---------- */
+  #layout{ max-width:1280px; margin:0 auto; padding:12px; display:grid; grid-template-columns:minmax(0,1fr) 336px; gap:14px; align-items:start; }
+  @media (max-width:900px){ #layout{ grid-template-columns:minmax(0,1fr); padding:8px; } }
+
+  /* ---------- Scene ---------- */
+  #scene{
+    position:relative; border-radius:26px; overflow:hidden;
+    border:5px solid var(--wood-d);
+    box-shadow:0 14px 34px rgba(43,74,20,.45), inset 0 0 0 3px rgba(255,255,255,.25);
+    background:linear-gradient(180deg,#79cdf5 0%,#b8ecfd 26%,#dff7d8 34%,#93d95e 36%,#6fbf45 62%,#57a639 100%);
+    padding:12px 12px 16px;
+  }
+  .sun{ position:absolute; top:16px; right:26px; width:64px;height:64px;border-radius:50%;
+    background:radial-gradient(circle at 40% 38%,#fff7c4,#ffd93d 62%,#ffb703);
+    box-shadow:0 0 44px 16px rgba(255,214,64,.55); animation:sunPulse 4s ease-in-out infinite; pointer-events:none;}
+  @keyframes sunPulse{ 50%{ box-shadow:0 0 58px 22px rgba(255,214,64,.7);} }
+  .cloud{ position:absolute; background:#fff; border-radius:999px; opacity:.92; pointer-events:none; animation:drift linear infinite; }
+  .cloud::before,.cloud::after{ content:""; position:absolute; background:#fff; border-radius:50%; }
+  .cloud.c1{ width:110px;height:30px; top:26px; left:-130px; animation-duration:65s; }
+  .cloud.c1::before{ width:52px;height:52px; top:-26px; left:16px; } .cloud.c1::after{ width:38px;height:38px; top:-18px; right:14px; }
+  .cloud.c2{ width:84px;height:24px; top:74px; left:-110px; animation-duration:90s; animation-delay:-40s; opacity:.8;}
+  .cloud.c2::before{ width:40px;height:40px; top:-20px; left:12px; } .cloud.c2::after{ width:30px;height:30px; top:-14px; right:10px; }
+  .cloud.c3{ width:130px;height:34px; top:8px; left:-160px; animation-duration:110s; animation-delay:-75s; opacity:.75;}
+  .cloud.c3::before{ width:60px;height:60px; top:-30px; left:20px; } .cloud.c3::after{ width:44px;height:44px; top:-20px; right:18px; }
+  @keyframes drift{ to{ transform:translateX(calc(100vw + 320px)); } }
+  .mountains{ position:absolute; top:64px; left:0; width:100%; height:130px; pointer-events:none; opacity:.9;}
+  .scene-top{ position:relative; z-index:3; display:grid; grid-template-columns:196px minmax(0,1fr) 252px; gap:10px; align-items:end; margin-top:58px; }
+  .barn-wrap{ filter:drop-shadow(0 8px 8px rgba(46,84,22,.35)); }
+  .barn-wrap svg{ width:100%; height:auto; display:block; }
+  .village-sign{ text-align:center; align-self:center; }
+  .sign-board{
+    display:inline-block; background:linear-gradient(180deg,#9a6530,#7a4a21);
+    border:4px solid var(--wood-d); border-radius:16px; padding:7px 22px 9px;
+    box-shadow:0 6px 0 rgba(0,0,0,.22), inset 0 2px 0 rgba(255,255,255,.25);
+    transform:rotate(-1.2deg);
+  }
+  .sign-board h1{ color:#ffe9a8; font-size:clamp(24px,4.4vw,40px); letter-spacing:1px; line-height:1; text-shadow:0 3px 0 rgba(0,0,0,.35); }
+  .sign-board p{ margin:3px 0 0; color:#fff3d6; font-weight:800; font-size:clamp(11px,1.7vw,14px); font-style:italic; }
+  .era-stones{ display:flex; justify-content:center; gap:7px; margin-top:10px; }
+  .era-stone{
+    background:linear-gradient(180deg,#5b6470,#39404a); color:#cfd8e3; border-radius:12px 12px 5px 5px;
+    padding:5px 9px 6px; font-family:'Baloo 2'; font-weight:700; font-size:12px; line-height:1.15; text-align:center;
+    box-shadow:0 4px 7px rgba(0,0,0,.3); border:2px solid #2b313a;
+  }
+  .era-stone b{ display:block; font-size:15px; }
+  .era-stone.mee{ background:linear-gradient(180deg,#3d4654,#232a35); color:#ffd93d; border-color:var(--gold-d); box-shadow:0 0 16px rgba(245,185,33,.75),0 4px 7px rgba(0,0,0,.3); }
+  .era-stone.mee b{ color:#ffe89a; }
+
+  /* pen */
+  #pen{
+    position:relative; background:linear-gradient(180deg,#8fd95f,#67b83e);
+    border:4px solid #a9743a; border-radius:18px; padding:20px 8px 8px;
+    box-shadow:inset 0 0 0 3px rgba(255,255,255,.18), 0 8px 14px rgba(46,84,22,.3);
+  }
+  #pen::before{
+    content:""; position:absolute; inset:-4px; border-radius:18px; pointer-events:none;
+    background:
+      repeating-linear-gradient(90deg,transparent 0 26px,rgba(122,74,33,.85) 26px 33px,transparent 33px 59px) top/100% 16px no-repeat,
+      repeating-linear-gradient(90deg,transparent 0 26px,rgba(122,74,33,.85) 26px 33px,transparent 33px 59px) bottom/100% 16px no-repeat;
+  }
+  .pen-label{
+    position:absolute; top:-13px; left:50%; transform:translateX(-50%);
+    background:var(--wood); color:#ffe9a8; font-family:'Baloo 2'; font-weight:700; font-size:13px;
+    padding:2px 14px; border-radius:999px; border:2px solid var(--wood-d); white-space:nowrap; z-index:2;
+  }
+  #animals{ display:grid; grid-template-columns:repeat(4,1fr); gap:4px; }
+  .animal{
+    position:relative; border-radius:14px; padding:2px 0 0; min-height:64px;
+    display:flex; flex-direction:column; align-items:center; justify-content:flex-end;
+  }
+  .animal svg{ width:52px; height:46px; filter:drop-shadow(0 3px 2px rgba(0,0,0,.25)); }
+  .animal .a-name{ font-size:10px; font-weight:900; color:#2f5c17; line-height:1.1; }
+  .animal.ready svg{ filter:drop-shadow(0 0 9px rgba(255,217,61,.95)); animation:hop .7s ease-in-out infinite; }
+  @keyframes hop{ 50%{ transform:translateY(-6px);} }
+  .animal .bubble{
+    position:absolute; top:-4px; right:0; z-index:2; min-width:24px; height:24px; padding:0 4px;
+    background:#fff; border:2px solid #e3d5b5; border-radius:999px; display:grid; place-items:center;
+    font-size:13px; font-weight:900; box-shadow:0 2px 4px rgba(0,0,0,.2);
+  }
+  .animal .bubble svg{ width:17px;height:17px; filter:none; }
+  .animal .a-prog{ width:86%; height:6px; background:rgba(0,0,0,.22); border-radius:99px; overflow:hidden; margin-top:2px;}
+  .animal .a-prog i{ display:block; height:100%; background:linear-gradient(90deg,#ffd93d,#f5b921); width:0%; }
+  .animal .a-time{ font-size:10px; font-weight:900; color:#fff; text-shadow:0 1px 2px rgba(0,0,0,.45); min-height:13px; }
+
+  /* field */
+  .field-head{ position:relative; z-index:3; display:flex; align-items:center; gap:8px; margin:16px 2px 8px; flex-wrap:wrap;}
+  .field-head h2{ color:#fff; font-size:20px; text-shadow:0 2px 0 rgba(46,84,22,.55); letter-spacing:.4px;}
+  .mini-btn{
+    min-height:36px; padding:5px 14px; border-radius:999px; font-weight:900; font-size:13px; color:#fff;
+    background:linear-gradient(180deg,#35b06f,#1f8a4e); border:2px solid #14663a; box-shadow:0 3px 0 #14663a;
+  }
+  .mini-btn:active{ transform:translateY(2px); box-shadow:0 1px 0 #14663a; }
+  .mini-btn.gold{ background:linear-gradient(180deg,#ffc93d,#f09c0a); border-color:#b87400; box-shadow:0 3px 0 #b87400; color:#5c3d00;}
+  .selected-seed-note{ margin-left:auto; font-weight:900; font-size:13px; color:#274d12; background:rgba(255,248,231,.9); padding:5px 12px; border-radius:999px; border:2px solid rgba(122,74,33,.35);}
+  #field{
+    position:relative; z-index:3; display:grid; grid-template-columns:repeat(5,1fr); gap:9px;
+    max-width:700px; margin:0 auto;
+  }
+  .plot{
+    position:relative; aspect-ratio:1/.92; border-radius:16px; padding:0; overflow:hidden;
+    background:
+      repeating-linear-gradient(0deg,transparent 0 13px,rgba(0,0,0,.16) 13px 17px,transparent 17px 30px),
+      linear-gradient(180deg,#9c6a3b,#7c4f24);
+    border:3px solid #5f3c17;
+    box-shadow:inset 0 4px 0 rgba(255,255,255,.16), inset 0 -8px 12px rgba(0,0,0,.28), 0 5px 8px rgba(46,84,22,.35);
+    display:grid; place-items:center;
+    transition:transform .12s ease;
+  }
+  .plot:active{ transform:scale(.96); }
+  .plot.watered{ background:
+      repeating-linear-gradient(0deg,transparent 0 13px,rgba(0,0,0,.22) 13px 17px,transparent 17px 30px),
+      linear-gradient(180deg,#6f4822,#54340f); }
+  .plot .crop-svg{ width:74%; height:74%; filter:drop-shadow(0 4px 3px rgba(0,0,0,.3)); pointer-events:none; }
+  .plot .empty-hint{ font-size:24px; font-weight:900; color:rgba(255,240,200,.55); pointer-events:none; }
+  .plot.ready{ border-color:var(--gold); box-shadow:0 0 18px rgba(245,185,33,.85), inset 0 -8px 12px rgba(0,0,0,.25); animation:readyPulse 1s ease-in-out infinite; }
+  .plot.ready .crop-svg{ animation:cropBounce .8s ease-in-out infinite; }
+  @keyframes readyPulse{ 50%{ box-shadow:0 0 28px rgba(245,185,33,1), inset 0 -8px 12px rgba(0,0,0,.25);} }
+  @keyframes cropBounce{ 50%{ transform:translateY(-6px) scale(1.05);} }
+  .plot .p-prog{ position:absolute; left:7px; right:7px; bottom:6px; height:8px; background:rgba(0,0,0,.4); border-radius:99px; overflow:hidden; border:1px solid rgba(255,255,255,.35);}
+  .plot .p-prog i{ display:block; height:100%; width:0%; background:linear-gradient(90deg,#7be495,#2fae5f); border-radius:99px; }
+  .plot .p-time{
+    position:absolute; top:5px; right:6px; background:rgba(0,0,0,.55); color:#fff; font-size:11px; font-weight:900;
+    padding:1px 7px; border-radius:999px; pointer-events:none;
+  }
+  .plot.locked{
+    background:linear-gradient(180deg,#8fd95f,#67b83e); border-color:#4e8a2c; border-style:dashed;
+    color:#2f5c17;
+  }
+  .plot.locked .lock-box{ text-align:center; font-weight:900; font-size:12px; line-height:1.25; pointer-events:none; padding:2px;}
+  .plot.locked .lock-box svg{ width:26px;height:26px; }
+  .plot.locked .price{ color:#7a4a00; background:#ffe9a8; border-radius:999px; padding:1px 8px; display:inline-block; margin-top:2px; border:1.5px solid var(--gold-d);}
+
+  /* decor + mascot row */
+  .scene-bottom{ position:relative; z-index:3; display:flex; align-items:flex-end; gap:6px; margin-top:14px; }
+  #mascot{ position:relative; flex:none; width:132px; text-align:center; }
+  #mascotBtn{ width:118px; padding:0; }
+  #mascotBtn svg{ width:100%; height:auto; filter:drop-shadow(0 8px 7px rgba(46,84,22,.4)); animation:mascotIdle 2.6s ease-in-out infinite; }
+  @keyframes mascotIdle{ 50%{ transform:translateY(-5px) rotate(-1deg);} }
+  #mascotBtn.jump{ animation:mascotJump .55s ease; }
+  @keyframes mascotJump{ 40%{ transform:translateY(-26px) rotate(3deg);} }
+  #speech{
+    position:absolute; bottom:calc(100% - 6px); left:6px; width:196px; z-index:5;
+    background:#fff; border:3px solid var(--wood); border-radius:16px; padding:8px 11px;
+    font-weight:800; font-size:13px; line-height:1.35; text-align:left;
+    box-shadow:0 6px 14px rgba(0,0,0,.25);
+  }
+  #speech::after{ content:""; position:absolute; bottom:-13px; left:44px; border:7px solid transparent; border-top:9px solid var(--wood); }
+  #decorRow{
+    flex:1; min-height:96px; display:flex; align-items:flex-end; gap:4px; flex-wrap:wrap;
+    background:linear-gradient(180deg,rgba(255,255,255,.14),rgba(0,0,0,.08));
+    border:3px dashed rgba(255,255,255,.5); border-radius:18px; padding:8px 10px; position:relative;
+  }
+  #decorRow .decor-empty{ color:rgba(255,255,255,.92); font-weight:800; font-size:13px; text-shadow:0 1px 2px rgba(46,84,22,.6); align-self:center; margin:0 auto; text-align:center;}
+  .decor-item{ position:relative; width:76px; text-align:center; }
+  .decor-item svg{ width:70px; height:66px; filter:drop-shadow(0 5px 4px rgba(46,84,22,.4)); }
+  .decor-item .d-count{ position:absolute; top:0; right:2px; background:var(--gold); color:#5c3d00; font-weight:900; font-size:12px; border-radius:999px; padding:0 7px; border:2px solid #fff3cf;}
+
+  .float-text{
+    position:absolute; z-index:40; font-family:'Baloo 2'; font-weight:800; font-size:19px; pointer-events:none;
+    color:#ffe14d; text-shadow:0 2px 0 rgba(0,0,0,.45); transform:translate(-50%,-50%);
+    animation:floatUp 1.25s ease-out forwards; white-space:nowrap;
+  }
+  .float-text.xp{ color:#8fe3ff; } .float-text.item{ color:#fff; font-size:16px; }
+  @keyframes floatUp{ to{ transform:translate(-50%,-190%); opacity:0; } }
+  .confetti{ position:absolute; z-index:39; width:9px; height:14px; border-radius:2px; pointer-events:none; animation:confFall 1.5s ease-in forwards; }
+  @keyframes confFall{ to{ transform:translate(var(--dx),240px) rotate(560deg); opacity:0; } }
+
+  /* ---------- Sidebar panels ---------- */
+  .panel{
+    background:linear-gradient(180deg,#fffdf4,var(--cream));
+    border:4px solid var(--wood); border-radius:20px; padding:14px; margin-bottom:14px;
+    box-shadow:0 8px 18px rgba(43,74,20,.35);
+  }
+  .panel h2{ font-size:21px; color:var(--wood-d); display:flex; align-items:center; gap:8px; }
+  .panel h2 svg{ width:26px;height:26px; }
+  .panel .sub{ font-size:13px; font-weight:700; color:#8a6a45; margin:2px 0 10px; }
+  .order{
+    background:#fff; border:2.5px solid #ecd9ae; border-radius:16px; padding:10px 12px; margin-bottom:10px;
+    box-shadow:0 3px 0 #ecd9ae;
+  }
+  .order-head{ display:flex; align-items:center; gap:9px; }
+  .order-head .avatar{ width:44px;height:44px; flex:none; }
+  .order-head .avatar svg{ width:100%;height:100%; }
+  .order-head .cust{ font-family:'Baloo 2'; font-weight:700; font-size:16px; line-height:1.1; }
+  .order-head .reward{ margin-left:auto; text-align:right; font-weight:900; font-size:14px; color:#8a5c00; line-height:1.25;}
+  .order-items{ display:flex; gap:7px; flex-wrap:wrap; margin:9px 0; }
+  .need-chip{
+    display:flex; align-items:center; gap:6px; background:#f6ecd2; border:2px solid #e6d3a3;
+    border-radius:999px; padding:3px 11px 3px 5px; font-weight:900; font-size:13px;
+  }
+  .need-chip svg{ width:24px;height:24px; }
+  .need-chip.ok{ background:#dff5d2; border-color:#8fd95f; color:#2f6b12; }
+  .need-chip .have{ color:#9a7b4a; font-size:12px; }
+  .order-actions{ display:flex; gap:8px; }
+  .btn{
+    min-height:42px; padding:7px 18px; border-radius:999px; font-weight:900; font-size:15px; color:#fff;
+    background:linear-gradient(180deg,#35b06f,#1f8a4e); border:2.5px solid #14663a; box-shadow:0 4px 0 #14663a;
+    display:inline-flex; align-items:center; justify-content:center; gap:7px;
+  }
+  .btn:active:not(:disabled){ transform:translateY(3px); box-shadow:0 1px 0 #14663a; }
+  .btn.gold{ background:linear-gradient(180deg,#ffc93d,#f09c0a); border-color:#b87400; box-shadow:0 4px 0 #b87400; color:#5c3d00; }
+  .btn.ghost{ background:#fff; color:var(--wood); border-color:#d9c08a; box-shadow:0 4px 0 #d9c08a; }
+  .btn.small{ min-height:38px; padding:5px 14px; font-size:14px; }
+  .btn.grow{ flex:1; }
+  .quest-progress{ height:14px; background:#eadfc2; border-radius:99px; overflow:hidden; border:1.5px solid #d9c08a; margin:8px 0 4px;}
+  .quest-progress i{ display:block; height:100%; background:linear-gradient(90deg,#ffd93d,#f09c0a); width:0%; transition:width .5s; }
+  .quest-text{ font-weight:900; font-size:16px; }
+  .quest-reward{ font-weight:800; color:#8a5c00; font-size:14px; margin-bottom:9px; }
+  .beauty-row{ display:flex; align-items:center; gap:10px; font-weight:900; }
+  .beauty-row svg{ width:30px;height:30px; }
+  .beauty-row .b-num{ font-family:'Baloo 2'; font-size:24px; color:var(--green); }
+</style>
+</head>
+<body class="locked">
+<style>
+  /* ---------- Bottom toolbar ---------- */
+  #toolbar{
+    position:fixed; left:0; right:0; bottom:0; z-index:70;
+    padding:8px 10px calc(8px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)));
+    background:linear-gradient(180deg,rgba(122,74,33,.97),rgba(93,55,21,.98));
+    border-top:4px solid var(--wood-d); box-shadow:0 -6px 18px rgba(0,0,0,.3);
+  }
+  .toolbar-inner{ max-width:1100px; margin:0 auto; display:flex; align-items:center; gap:12px; }
+  #seedTray{ display:grid; grid-template-columns:repeat(6,1fr); gap:6px; flex:1; min-width:0; }
+  .seed-card{
+    position:relative; background:linear-gradient(180deg,#fffdf4,#fdeed0); border:3px solid #d9c08a;
+    border-radius:14px; padding:3px 2px 4px; text-align:center; min-height:64px;
+    display:flex; flex-direction:column; align-items:center; justify-content:center; gap:0;
+    box-shadow:0 3px 0 rgba(0,0,0,.3); transition:transform .12s;
+  }
+  .seed-card svg{ width:30px;height:30px; }
+  .seed-card .s-name{ font-size:11px; font-weight:900; line-height:1.05; color:var(--ink); }
+  .seed-card .s-cost{ font-size:11px; font-weight:900; color:#8a5c00; display:flex; align-items:center; gap:2px; }
+  .seed-card .s-cost svg{ width:13px;height:13px; }
+  .seed-card.selected{ border-color:var(--gold); background:linear-gradient(180deg,#fff6d8,#ffe9a8); transform:translateY(-6px) scale(1.05); box-shadow:0 0 14px rgba(245,185,33,.8),0 5px 0 rgba(0,0,0,.3); }
+  .seed-card.locked{ filter:grayscale(.85); opacity:.75; }
+  .seed-card .s-lock{ position:absolute; top:-8px; right:-5px; background:#5b6470; color:#fff; font-size:10px; font-weight:900; border-radius:999px; padding:1px 7px; border:2px solid #fff; }
+  #navBtns{ display:flex; gap:7px; flex:none; }
+  .nav-btn{
+    position:relative; min-width:62px; min-height:64px; border-radius:16px; padding:5px 6px;
+    background:linear-gradient(180deg,#1d9fd1,#1273a3); border:3px solid #0b4f70; box-shadow:0 4px 0 #0b4f70;
+    color:#fff; font-weight:900; font-size:12px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px;
+  }
+  .nav-btn svg{ width:27px;height:27px; }
+  .nav-btn:active{ transform:translateY(3px); box-shadow:0 1px 0 #0b4f70; }
+  .nav-btn.shop{ background:linear-gradient(180deg,#e86a9a,#c94f7e); border-color:#8f3157; box-shadow:0 4px 0 #8f3157; }
+  .nav-btn.barn{ background:linear-gradient(180deg,#e08a3c,#bd6a1e); border-color:#8a4d10; box-shadow:0 4px 0 #8a4d10; }
+  .nav-btn .badge{
+    position:absolute; top:-8px; right:-6px; background:var(--red); color:#fff; font-size:12px; font-weight:900;
+    min-width:23px; height:23px; border-radius:999px; display:grid; place-items:center; border:2.5px solid #fff; padding:0 4px;
+  }
+  #watermark{
+    position:fixed; left:10px; z-index:65;
+    bottom:calc(var(--toolbar-h) + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)) + 8px);
+    background:rgba(38,26,10,.72); color:#ffe9a8; font-weight:900; font-size:13px;
+    padding:7px 14px; border-radius:999px; text-decoration:none; border:1.5px solid rgba(255,233,168,.5);
+    backdrop-filter:blur(3px); min-height:36px; display:inline-flex; align-items:center;
+  }
+  #watermark:hover{ background:rgba(38,26,10,.9); }
+
+  /* ---------- Modals ---------- */
+  .overlay{
+    position:fixed; inset:0; z-index:90; background:rgba(30,45,18,.62); backdrop-filter:blur(3px);
+    display:grid; place-items:center; padding:14px;
+  }
+  .modal{
+    width:min(640px,100%); max-height:calc(100dvh - 40px); overflow-y:auto;
+    background:linear-gradient(180deg,#fffdf4,var(--cream)); border:5px solid var(--wood);
+    border-radius:24px; padding:18px; box-shadow:0 22px 50px rgba(0,0,0,.45);
+    animation:modalIn .28s cubic-bezier(.2,1.4,.4,1);
+  }
+  @keyframes modalIn{ from{ transform:scale(.85) translateY(26px); opacity:0; } }
+  .modal-head{ display:flex; align-items:center; gap:10px; margin-bottom:6px; }
+  .modal-head h2{ font-size:27px; color:var(--wood-d); flex:1; }
+  .close-btn{
+    width:42px;height:42px; border-radius:50%; background:var(--red); color:#fff; font-size:20px; font-weight:900;
+    border:3px solid #a83a2a; box-shadow:0 3px 0 #a83a2a; flex:none; display:grid; place-items:center;
+  }
+  .close-btn:active{ transform:translateY(2px); box-shadow:0 1px 0 #a83a2a; }
+  .tabs{ display:flex; gap:7px; margin:10px 0 14px; flex-wrap:wrap; }
+  .tab-btn{
+    min-height:42px; padding:6px 18px; border-radius:999px; font-weight:900; font-size:15px;
+    background:#f1e3c2; color:#7a5a28; border:2.5px solid #d9c08a;
+  }
+  .tab-btn.active{ background:linear-gradient(180deg,#35b06f,#1f8a4e); color:#fff; border-color:#14663a; box-shadow:0 3px 0 #14663a; }
+  .shop-grid{ display:grid; grid-template-columns:repeat(auto-fill,minmax(158px,1fr)); gap:11px; }
+  .shop-card{
+    background:#fff; border:3px solid #ecd9ae; border-radius:18px; padding:12px 10px; text-align:center;
+    box-shadow:0 4px 0 #ecd9ae; display:flex; flex-direction:column; align-items:center; gap:3px;
+  }
+  .shop-card .sc-icon svg{ width:62px;height:56px; }
+  .shop-card h3{ font-size:17px; line-height:1.1; }
+  .shop-card .sc-desc{ font-size:12.5px; font-weight:700; color:#8a6a45; line-height:1.35; min-height:34px; }
+  .shop-card .btn{ margin-top:auto; width:100%; }
+  .shop-card.locked{ filter:grayscale(.7); }
+  .inv-row{
+    display:flex; align-items:center; gap:11px; background:#fff; border:2.5px solid #ecd9ae;
+    border-radius:16px; padding:8px 12px; margin-bottom:9px; box-shadow:0 3px 0 #ecd9ae;
+  }
+  .inv-row .inv-icon svg{ width:42px;height:40px; display:block; }
+  .inv-row .inv-name{ font-weight:900; font-size:16px; line-height:1.1; }
+  .inv-row .inv-sub{ font-size:12.5px; font-weight:700; color:#8a6a45; }
+  .inv-row .inv-qty{ font-family:'Baloo 2'; font-size:22px; font-weight:800; color:var(--green); margin-left:auto; }
+  .feed-box{
+    background:linear-gradient(180deg,#eaf7dc,#d8f0c2); border:3px solid #8fd95f; border-radius:18px;
+    padding:13px 15px; margin-bottom:14px; display:flex; align-items:center; gap:12px; flex-wrap:wrap;
+  }
+  .feed-box .fb-text{ flex:1; min-width:180px; font-weight:800; font-size:14.5px; line-height:1.4; }
+  .help-step{ display:flex; gap:12px; margin-bottom:13px; align-items:flex-start; }
+  .help-step .num{
+    flex:none; width:34px;height:34px;border-radius:50%; display:grid;place-items:center;
+    background:var(--gold); color:#5c3d00; font-family:'Baloo 2'; font-weight:800; font-size:17px; border:2.5px solid var(--gold-d);
+  }
+  .help-step p{ margin:3px 0 0; font-weight:700; font-size:15px; line-height:1.45; }
+  .empty-note{ text-align:center; font-weight:800; color:#9a7b4a; padding:18px 8px; font-size:15px; }
+
+  /* ---------- Toast ---------- */
+  #toast{
+    position:fixed; left:50%; top:74px; transform:translate(-50%,-18px); z-index:120;
+    background:rgba(38,26,10,.94); color:#fff3d6; font-weight:900; font-size:15px; text-align:center;
+    padding:11px 22px; border-radius:999px; border:2.5px solid var(--gold); max-width:min(92vw,560px);
+    opacity:0; pointer-events:none; transition:all .3s ease; box-shadow:0 10px 24px rgba(0,0,0,.4);
+  }
+  #toast.show{ opacity:1; transform:translate(-50%,0); }
+
+  /* ---------- Start screen ---------- */
+  #startScreen{
+    position:fixed; inset:0; z-index:100; overflow-y:auto;
+    background:linear-gradient(180deg,#5db9ec 0%,#a5e3fb 40%,#8fd95f 72%,#57a639 100%);
+    display:grid; place-items:center; padding:20px 14px calc(24px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)));
+  }
+  .start-card{ text-align:center; max-width:560px; width:100%; position:relative; }
+  .start-mascot{ width:min(250px,58vw); margin:0 auto -8px; animation:mascotIdle 2.6s ease-in-out infinite; filter:drop-shadow(0 14px 12px rgba(46,84,22,.45)); }
+  .start-mascot svg{ width:100%; height:auto; }
+  .start-sign{
+    background:linear-gradient(180deg,#9a6530,#7a4a21); border:5px solid var(--wood-d); border-radius:22px;
+    padding:14px 20px 16px; box-shadow:0 10px 0 rgba(0,0,0,.22), inset 0 2px 0 rgba(255,255,255,.25);
+    transform:rotate(-1deg);
+  }
+  .start-sign h1{ color:#ffe9a8; font-size:clamp(42px,10vw,64px); letter-spacing:2px; line-height:.95; text-shadow:0 4px 0 rgba(0,0,0,.35); }
+  .start-sign .tagline{ color:#fff3d6; font-weight:900; font-style:italic; font-size:clamp(15px,3.6vw,19px); margin:6px 0 0; }
+  .start-sign .era-line{ color:#bdeffb; font-family:'Baloo 2'; font-weight:700; letter-spacing:1.5px; font-size:clamp(13px,3.2vw,16px); margin-top:7px; }
+  .start-sign .era-line b{ color:#ffd93d; }
+  .start-desc{ color:#fff; font-weight:800; font-size:16px; line-height:1.5; text-shadow:0 2px 4px rgba(46,84,22,.6); margin:16px 6px 4px; }
+  .lang-row{ display:flex; gap:10px; justify-content:center; margin:16px 0 12px; }
+  .lang-btn{
+    min-height:48px; padding:9px 26px; border-radius:999px; font-weight:900; font-size:16px;
+    background:rgba(255,248,231,.92); color:var(--ink); border:3px solid #d9c08a; box-shadow:0 4px 0 rgba(0,0,0,.25);
+  }
+  .lang-btn.active{ background:var(--gold); border-color:#fff3cf; color:#5c3d00; transform:scale(1.06); }
+  #playBtn{
+    min-height:66px; padding:14px 58px; border-radius:999px; font-family:'Baloo 2'; font-weight:800; font-size:27px; color:#fff;
+    background:linear-gradient(180deg,#3ecf7d,#1f9d55); border:4px solid #14663a; box-shadow:0 7px 0 #14663a,0 14px 26px rgba(0,0,0,.3);
+    letter-spacing:1px;
+  }
+  #playBtn:active{ transform:translateY(5px); box-shadow:0 2px 0 #14663a; }
+  .start-watermark{ display:inline-block; margin-top:18px; color:#fff; font-weight:900; font-size:14px; text-decoration:none; background:rgba(38,26,10,.55); padding:8px 18px; border-radius:999px; border:1.5px solid rgba(255,255,255,.5); min-height:38px; }
+
+  @media (max-width:760px){
+    :root{ --toolbar-h:148px; }
+    .scene-top{ grid-template-columns:104px minmax(0,1fr); margin-top:36px; }
+    #pen{ grid-column:1 / -1; order:3; padding-top:16px; }
+    .village-sign{ align-self:center; }
+    .sign-board{ padding:6px 14px 7px; }
+    .sign-board h1{ font-size:21px; white-space:nowrap; }
+    .era-stones{ display:none; }
+    #animals{ grid-template-columns:repeat(4,1fr); }
+    .animal svg{ width:48px;height:43px; }
+    .animal{ min-height:62px; }
+    #toast{ top:122px; }
+    #field{ gap:6px; }
+    .plot{ border-radius:12px; border-width:2.5px; }
+    #mascot{ width:96px; } #mascotBtn{ width:88px; }
+    #speech{ width:168px; font-size:12.5px; left:0; }
+    .decor-item{ width:60px; } .decor-item svg{ width:56px;height:52px; }
+    .toolbar-inner{ flex-direction:column; gap:7px; align-items:stretch; }
+    #navBtns{ justify-content:space-between; }
+    .nav-btn{ flex:1; min-height:52px; min-width:0; }
+    .seed-card{ min-height:58px; padding:2px 1px 3px; }
+    .seed-card svg{ width:23px;height:23px; }
+    .seed-card .s-name{ font-size:9px; white-space:nowrap; }
+    .seed-card .s-cost{ font-size:9px; white-space:nowrap; }
+    .seed-card .s-lock{ right:1px; }
+    .seed-card .s-cost svg{ width:11px;height:11px; }
+    .pill{ font-size:13.5px; padding:4px 10px 4px 6px; min-height:36px;}
+    .pill svg{ width:19px;height:19px; }
+    .xp-wrap{ min-width:78px; }
+    #hud{ gap:6px; padding:7px 8px; }
+    .hud-btn{ padding:5px 9px; font-size:13px; }
+    .selected-seed-note{ margin-left:0; }
+    .start-mascot{ width:148px; }
+    .start-sign{ padding:10px 16px 12px; }
+    .start-desc{ font-size:14px; margin:11px 4px 2px; }
+    .lang-row{ margin:11px 0 9px; }
+    .lang-btn{ min-height:44px; padding:7px 16px; font-size:14.5px; }
+    #playBtn{ min-height:56px; padding:10px 46px; font-size:23px; }
+    .start-watermark{ margin-top:12px; }
+  }
+  @media (prefers-reduced-motion: reduce){
+    .cloud,.sun,#mascotBtn,.start-mascot,#playBtn,.plot.ready,.plot.ready .crop-svg,.animal.ready{ animation:none !important; }
+  }
+</style>
+
+<!-- HUD -->
+<header id="hud">
+  <div class="level-badge" title="Level">
+    <div class="level-star" id="levelNum">1</div>
+    <div class="xp-wrap">
+      <div class="xp-label" id="xpLabel">Level 1</div>
+      <div class="xp-bar"><div class="xp-fill" id="xpFill"></div></div>
+    </div>
+  </div>
+  <div class="pill" id="coinPill"><span id="coinIcon"></span><span id="coinCount">0</span></div>
+  <div class="pill" id="waterPill"><span id="waterIcon"></span><span id="waterCount">0</span></div>
+  <div class="pill" id="feedPill"><span id="feedIcon"></span><span id="feedCount">0</span></div>
+  <div class="hud-spacer"></div>
+  <button class="hud-btn lang" id="langBtn" aria-label="Language / Bahasa">🌐 ID</button>
+  <button class="hud-btn" id="soundBtn" aria-label="Sound">🔊</button>
+</header>
+
+<div id="layout">
+  <!-- Farm scene -->
+  <main id="scene" aria-label="MEE Village farm">
+    <div class="sun"></div>
+    <div class="cloud c1"></div><div class="cloud c2"></div><div class="cloud c3"></div>
+    <svg class="mountains" viewBox="0 0 900 130" preserveAspectRatio="none" aria-hidden="true">
+      <path d="M0 130 L120 40 L210 95 L330 18 L450 100 L560 34 L670 96 L790 26 L900 92 L900 130 Z" fill="#7fa8c9" opacity=".65"/>
+      <path d="M300 44 L330 18 L362 46 L344 52 L330 40 L316 52 Z" fill="#ffffff" opacity=".9"/>
+      <path d="M762 50 L790 26 L820 52 L802 58 L790 46 L776 58 Z" fill="#ffffff" opacity=".9"/>
+      <path d="M0 130 L160 74 L320 118 L520 66 L700 116 L900 72 L900 130 Z" fill="#5da83a" opacity=".55"/>
+    </svg>
+
+    <div class="scene-top">
+      <div class="barn-wrap" id="barnArt"></div>
+      <div class="village-sign">
+        <div class="sign-board">
+          <h1>MEE VILLAGE</h1>
+          <p id="signTagline">One bleat. Everyone heard it.</p>
+        </div>
+        <div class="era-stones" aria-hidden="true">
+          <div class="era-stone">DOGE<b>2013</b></div>
+          <div class="era-stone">SHIB<b>2020</b></div>
+          <div class="era-stone mee">MEE<b>2027</b></div>
+        </div>
+      </div>
+      <section id="pen" aria-label="Animal pen">
+        <div class="pen-label" id="penLabel">Kandang</div>
+        <div id="animals"></div>
+      </section>
+    </div>
+
+    <div class="field-head">
+      <h2 id="fieldTitle">🌱 Ladang</h2>
+      <button class="mini-btn" id="plantAllBtn">Tanam Semua</button>
+      <button class="mini-btn gold" id="harvestAllBtn">Panen Semua</button>
+      <span class="selected-seed-note" id="selectedSeedNote"></span>
+    </div>
+    <div id="field"></div>
+
+    <div class="scene-bottom">
+      <div id="mascot">
+        <div id="speech"></div>
+        <button id="mascotBtn" aria-label="MEE goat mascot"></button>
+      </div>
+      <div id="decorRow"></div>
+    </div>
+    <div id="fxLayer"></div>
+  </main>
+
+  <!-- Sidebar -->
+  <aside>
+    <section class="panel" id="questPanel">
+      <h2><span id="questIcon"></span><span id="questTitle">Misi Desa</span></h2>
+      <p class="sub" id="questSub"></p>
+      <div id="questBody"></div>
+    </section>
+    <section class="panel" id="ordersPanel">
+      <h2><span id="orderIcon"></span><span id="ordersTitle">Papan Pesanan</span></h2>
+      <p class="sub" id="ordersSub"></p>
+      <div id="orders"></div>
+    </section>
+    <section class="panel">
+      <div class="beauty-row">
+        <span id="beautyIcon"></span>
+        <div>
+          <div id="beautyLabel" style="font-size:13px;color:#8a6a45;">Keindahan Desa</div>
+          <span class="b-num" id="beautyNum">0</span>
+        </div>
+        <button class="btn small gold" id="decorShopBtn" style="margin-left:auto;">Dekorasi</button>
+      </div>
+    </section>
+  </aside>
+</div>
+
+<!-- Bottom toolbar -->
+<nav id="toolbar" aria-label="Game toolbar">
+  <div class="toolbar-inner">
+    <div id="seedTray" role="group" aria-label="Seeds"></div>
+    <div id="navBtns">
+      <button class="nav-btn shop" id="shopBtn"><span data-icon="shop"></span><span data-i18n="shop">Toko</span></button>
+      <button class="nav-btn barn" id="barnBtn"><span data-icon="barn"></span><span data-i18n="barn">Gudang</span></button>
+      <button class="nav-btn" id="ordersBtn"><span data-icon="order"></span><span data-i18n="orders">Pesanan</span><span class="badge hidden" id="ordersBadge">0</span></button>
+      <button class="nav-btn" id="questBtn"><span data-icon="quest"></span><span data-i18n="quest">Misi</span><span class="badge hidden" id="questBadge">!</span></button>
+      <button class="nav-btn" id="helpBtn"><span data-icon="help"></span><span data-i18n="help">Bantuan</span></button>
+    </div>
+  </div>
+</nav>
+
+<a id="watermark" href="https://x.com/0xNitaRose" target="_blank" rel="noopener">Dibuat oleh @0xNitaRose ↗</a>
+<div id="toast" role="status"></div>
+
+<!-- Modal root -->
+<div id="modalRoot"></div>
+
+<!-- Start screen -->
+<div id="startScreen">
+  <div class="start-card">
+    <div class="start-mascot" id="startMascot"></div>
+    <div class="start-sign">
+      <h1>MEE VILLAGE</h1>
+      <p class="tagline">One bleat. Everyone heard it.</p>
+      <div class="era-line">DOGE 2013 &nbsp;·&nbsp; SHIB 2020 &nbsp;·&nbsp; <b>MEE 2027</b></div>
+    </div>
+    <p class="start-desc" id="startDesc"></p>
+    <div class="lang-row">
+      <button class="lang-btn" id="langIdBtn">🇮🇩 Bahasa Indonesia</button>
+      <button class="lang-btn" id="langEnBtn">🇬🇧 English</button>
+    </div>
+    <button id="playBtn">▶ MAIN</button>
+    <br>
+    <a class="start-watermark" id="startWatermark" href="https://x.com/0xNitaRose" target="_blank" rel="noopener">Dibuat oleh @0xNitaRose ↗</a>
+  </div>
+</div>
+<script>
+'use strict';
+/* ================= DATA ================= */
+var CROPS = {
+  wheat:     { name:{id:'Gandum',en:'Wheat'},            cost:5,  time:8,   sell:9,   xp:2,  coin:3,  lvl:1 },
+  carrot:    { name:{id:'Wortel',en:'Carrot'},           cost:8,  time:20,  sell:17,  xp:3,  coin:5,  lvl:1 },
+  corn:      { name:{id:'Jagung',en:'Corn'},             cost:12, time:40,  sell:28,  xp:5,  coin:8,  lvl:2 },
+  pumpkin:   { name:{id:'Labu',en:'Pumpkin'},            cost:20, time:75,  sell:50,  xp:8,  coin:14, lvl:3 },
+  strawberry:{ name:{id:'Stroberi',en:'Strawberry'},     cost:32, time:120, sell:84,  xp:12, coin:22, lvl:4 },
+  grape:     { name:{id:'Anggur Emas',en:'Golden Grape'},cost:55, time:200, sell:150, xp:20, coin:40, lvl:5 }
+};
+var PRODUCTS = {
+  goatMilk:{ name:{id:'Susu Kambing',en:'Goat Milk'}, sell:18, xp:4 },
+  egg:     { name:{id:'Telur',en:'Egg'},              sell:12, xp:3 },
+  wool:    { name:{id:'Wol',en:'Wool'},                sell:34, xp:7 },
+  cowMilk: { name:{id:'Susu Sapi',en:'Cow Milk'},     sell:48, xp:9 },
+  truffle: { name:{id:'Truffle',en:'Truffle'},        sell:74, xp:14 }
+};
+var ANIMALS = {
+  goat:   { name:{id:'Kambing MEE',en:'MEE Goat'}, cost:90,  time:30,  product:'goatMilk', lvl:1 },
+  chicken:{ name:{id:'Ayam',en:'Chicken'},         cost:60,  time:25,  product:'egg',      lvl:1 },
+  sheep:  { name:{id:'Domba',en:'Sheep'},          cost:150, time:60,  product:'wool',     lvl:2 },
+  cow:    { name:{id:'Sapi',en:'Cow'},             cost:240, time:80,  product:'cowMilk',  lvl:3 },
+  pig:    { name:{id:'Babi Truffle',en:'Truffle Pig'}, cost:340, time:110, product:'truffle', lvl:4 }
+};
+var DECOR = {
+  flowers: { name:{id:'Petak Bunga',en:'Flower Bed'},   cost:40,  beauty:5,   lvl:1, desc:{id:'Bunga warna-warni untuk desa.',en:'Colourful flowers for the village.'} },
+  lantern: { name:{id:'Lentera Emas',en:'Golden Lantern'},cost:75, beauty:9,   lvl:1, desc:{id:'Cahaya hangat di malam hari.',en:'Warm light at night.'} },
+  appleTree:{name:{id:'Pohon Apel',en:'Apple Tree'},    cost:130, beauty:16,  lvl:2, desc:{id:'Pohon rindang berbuah merah.',en:'A shady tree with red fruit.'} },
+  fountain:{ name:{id:'Air Mancur',en:'Fountain'},      cost:260, beauty:30,  lvl:3, desc:{id:'Air mancur tengah desa.',en:'The village centrepiece fountain.'} },
+  windmill:{ name:{id:'Kincir Angin',en:'Windmill'},    cost:520, beauty:55,  lvl:4, desc:{id:'Kincir klasik penanda desa.',en:'A classic village landmark.'} },
+  monument:{ name:{id:'Monumen MEE 2027',en:'MEE 2027 Monument'}, cost:777, beauty:100, lvl:5, desc:{id:'Batu legendaris era MEE. One bleat!',en:'The legendary stone of the MEE era. One bleat!'} }
+};
+var CUSTOMERS = [
+  { name:{id:'Doge Tua',en:'Old Doge'}, kind:'dog' },
+  { name:{id:'Shiba Tetangga',en:'Neighbour Shiba'}, kind:'shiba' },
+  { name:{id:'Kucing Pasar',en:'Market Cat'}, kind:'cat' },
+  { name:{id:'Babi Petani',en:'Farmer Pig'}, kind:'pig' },
+  { name:{id:'Kelinci Cepat',en:'Speedy Rabbit'}, kind:'rabbit' },
+  { name:{id:'Beruang Madu',en:'Honey Bear'}, kind:'bear' }
+];
+var QUESTS = [
+  { stat:'planted',     target:5,   coins:30,  xp:10, text:{id:'Tanam 5 benih di ladang',en:'Plant 5 seeds in the field'} },
+  { stat:'harvested',   target:5,   coins:40,  xp:12, text:{id:'Panen 5 tanaman',en:'Harvest 5 crops'} },
+  { stat:'fed',         target:3,   coins:45,  xp:14, text:{id:'Beri makan hewan 3 kali',en:'Feed animals 3 times'} },
+  { stat:'orders',      target:2,   coins:70,  xp:18, text:{id:'Selesaikan 2 pesanan',en:'Complete 2 orders'} },
+  { stat:'animalsBought',target:1,  coins:60,  xp:16, text:{id:'Beli 1 hewan baru di toko',en:'Buy 1 new animal from the shop'} },
+  { stat:'earned',      target:400, coins:90,  xp:24, text:{id:'Kumpulkan total 400 koin MEE',en:'Earn 400 MEE coins in total'} },
+  { stat:'decorBought', target:2,   coins:110, xp:28, text:{id:'Pasang 2 dekorasi desa',en:'Place 2 village decorations'} },
+  { stat:'harvested',   target:30,  coins:150, xp:40, text:{id:'Panen total 30 tanaman',en:'Harvest 30 crops in total'} },
+  { stat:'orders',      target:8,   coins:220, xp:55, text:{id:'Selesaikan total 8 pesanan',en:'Complete 8 orders in total'} },
+  { stat:'level',       target:6,   coins:400, xp:80, text:{id:'Capai Level 6 — desa legendaris!',en:'Reach Level 6 — a legendary village!'} }
+];
+
+var L = {
+  id:{
+    play:'▶ MAIN', shop:'Toko', barn:'Gudang', orders:'Pesanan', quest:'Misi', help:'Bantuan',
+    startDesc:'Bangun desa kambingmu sendiri! Tanam, panen, pelihara hewan, penuhi pesanan, dan jadikan MEE Village desa paling legendaris menuju 2027. 🐐',
+    watermark:'Dibuat oleh @0xNitaRose ↗',
+    pen:'Kandang', field:'🌱 Ladang', plantAll:'Tanam Semua', harvestAll:'Panen Semua',
+    selectedSeed:'Benih: ', tapEmpty:'ketuk petak kosong untuk menanam',
+    questTitle:'Misi Desa', questSub:'Selesaikan misi untuk hadiah koin & XP.',
+    ordersTitle:'Papan Pesanan', ordersSub:'Penuhi pesanan warga untuk koin MEE besar!',
+    beauty:'Keindahan Desa', decorBtn:'Dekorasi',
+    level:'Level', coins:'Koin MEE',
+    needLevel:'Lv.', unlockAt:'Terbuka di Level ',
+    notEnoughCoins:'Koin MEE tidak cukup! Jual hasil panen di Gudang atau selesaikan pesanan.',
+    planted:'Ditanam!', watered:'Disiram! Tumbuh lebih cepat 💧', noWater:'Air habis! Air terisi lagi seiring waktu.',
+    harvested:'Panen!', ready:'Siap panen!', cropReady:function(n){return n+' siap dipanen! 🌾';},
+    fedAnimal:function(n){return n+' makan dengan lahap!';},
+    noFeed:'Pakan habis! Buat pakan di Gudang dari 2 gandum.',
+    collected:'Dikumpulkan!', productReady:function(n){return n+' siap diambil!';},
+    hungry:'Lapar — ketuk untuk memberi makan',
+    orderDone:'Pesanan selesai! Terima kasih! 🎉', orderSkip:'Pesanan diganti yang baru.',
+    deliver:'Kirim Pesanan', skip:'Ganti',
+    questDone:'Misi selesai! Klaim hadiahmu 🎁', claim:'Klaim Hadiah', questAllDone:'Semua misi selesai! Kamu legenda MEE Village! 🏆',
+    reward:'Hadiah', levelUp:function(l){return '🎉 Naik ke Level '+l+'!';},
+    levelUpReward:function(c){return 'Bonus +'+c+' koin MEE dan air terisi penuh!';},
+    unlocked:function(n){return 'Terbuka: '+n;},
+    bought:function(n){return n+' bergabung dengan desamu!';},
+    decorPlaced:function(n){return n+' terpasang! Desa makin indah ✨';},
+    plotUnlocked:'Petak ladang baru terbuka!',
+    plotLocked:function(p,l){return 'Buka petak ini: '+p+' koin (Level '+l+')';},
+    shopTitle:'Toko Desa', tabSeeds:'🌱 Benih', tabAnimals:'🐐 Hewan', tabDecor:'✨ Dekorasi',
+    seedDesc:function(c){return 'Tumbuh '+fmtTime(c.time)+' · Jual '+c.sell+' koin · +'+c.xp+' XP';},
+    animalDesc:function(a,p){return 'Menghasilkan '+p+' tiap '+fmtTime(a.time)+'. Beri makan 1 pakan.';},
+    buy:'Beli', select:'Pilih Benih', selected:'Dipilih ✓', owned:'Dimiliki',
+    barnTitle:'Gudang', barnSub:'Jual hasil panen & produk hewan untuk koin MEE.',
+    sellOne:'Jual 1', sellAll:'Jual Semua', sellPrice:function(p){return 'Jual '+p+' koin / buah';},
+    barnEmpty:'Gudang kosong. Panen tanaman dan kumpulkan produk hewan dulu!',
+    makeFeed:'Buat Pakan', feedInfo:function(f,w){return 'Pakan: '+f+' · Butuh 2 gandum → 3 pakan (gandum kamu: '+w+')';},
+    feedMade:'+3 pakan dibuat!', needWheat:'Butuh 2 gandum untuk membuat pakan.',
+    helpTitle:'Cara Bermain',
+    helpSteps:[
+      'Pilih benih di bilah bawah, lalu ketuk petak tanah kosong untuk menanam.',
+      'Ketuk tanaman yang sedang tumbuh untuk menyiramnya (memakai 1 air, tumbuh lebih cepat). Air terisi lagi otomatis.',
+      'Saat tanaman bercahaya emas, ketuk untuk memanen: dapat koin MEE, XP, dan hasil panen masuk Gudang.',
+      'Ketuk hewan yang lapar untuk memberi makan (1 pakan), tunggu, lalu ketuk lagi untuk mengambil produknya.',
+      'Buat pakan di Gudang dari gandum. Jual hasil panen, atau penuhi Pesanan warga untuk koin lebih besar.',
+      'Beli hewan & dekorasi di Toko, selesaikan Misi, naik level, dan buka tanaman serta petak baru!',
+      'Progres tersimpan selama halaman ini dibuka. Selamat membangun MEE Village menuju era 2027! 🐐'
+    ],
+    speechStart:'Halo! Aku kambing MEE. Pilih benih di bawah, lalu ketuk petak tanah untuk menanam! 🌱',
+    speechQuest:function(q){return 'Misi kita: '+q;},
+    speechPhrases:[
+      'One bleat. Everyone heard it. 🐐',
+      'DOGE 2013. SHIB 2020. MEE 2027!',
+      'Desa kita makin indah setiap hari!',
+      'Jangan lupa beri makan hewan-hewan ya!',
+      'Pesanan warga memberi koin paling besar!',
+      'Siram tanaman supaya cepat panen! 💧',
+      'MEE Village akan jadi legenda!'
+    ],
+    beautyPts:'poin keindahan', perHarvest:'per panen',
+    close:'Tutup', seconds:'d', minutes:'m'
+  },
+  en:{
+    play:'▶ PLAY', shop:'Shop', barn:'Barn', orders:'Orders', quest:'Quest', help:'Help',
+    startDesc:'Build your own goat village! Plant, harvest, raise animals, fill orders, and make MEE Village the most legendary village on the road to 2027. 🐐',
+    watermark:'Made by @0xNitaRose ↗',
+    pen:'Animal Pen', field:'🌱 Field', plantAll:'Plant All', harvestAll:'Harvest All',
+    selectedSeed:'Seed: ', tapEmpty:'tap an empty plot to plant',
+    questTitle:'Village Quest', questSub:'Complete quests for coin & XP rewards.',
+    ordersTitle:'Order Board', ordersSub:'Fill villagers\u2019 orders for big MEE coins!',
+    beauty:'Village Beauty', decorBtn:'Decorate',
+    level:'Level', coins:'MEE Coins',
+    needLevel:'Lv.', unlockAt:'Unlocks at Level ',
+    notEnoughCoins:'Not enough MEE coins! Sell produce in the Barn or complete orders.',
+    planted:'Planted!', watered:'Watered! Growing faster 💧', noWater:'Out of water! It refills over time.',
+    harvested:'Harvested!', ready:'Ready!', cropReady:function(n){return n+' is ready to harvest! 🌾';},
+    fedAnimal:function(n){return n+' is happily munching!';},
+    noFeed:'Out of feed! Make feed in the Barn from 2 wheat.',
+    collected:'Collected!', productReady:function(n){return n+' is ready to collect!';},
+    hungry:'Hungry — tap to feed',
+    orderDone:'Order complete! Thank you! 🎉', orderSkip:'Order replaced with a new one.',
+    deliver:'Deliver Order', skip:'Skip',
+    questDone:'Quest complete! Claim your reward 🎁', claim:'Claim Reward', questAllDone:'All quests complete! You are a MEE Village legend! 🏆',
+    reward:'Reward', levelUp:function(l){return '🎉 Level '+l+' reached!';},
+    levelUpReward:function(c){return 'Bonus +'+c+' MEE coins and water refilled!';},
+    unlocked:function(n){return 'Unlocked: '+n;},
+    bought:function(n){return n+' joined your village!';},
+    decorPlaced:function(n){return n+' placed! The village looks lovelier ✨';},
+    plotUnlocked:'New field plot unlocked!',
+    plotLocked:function(p,l){return 'Unlock this plot: '+p+' coins (Level '+l+')';},
+    shopTitle:'Village Shop', tabSeeds:'🌱 Seeds', tabAnimals:'🐐 Animals', tabDecor:'✨ Decor',
+    seedDesc:function(c){return 'Grows in '+fmtTime(c.time)+' · Sells for '+c.sell+' coins · +'+c.xp+' XP';},
+    animalDesc:function(a,p){return 'Produces '+p+' every '+fmtTime(a.time)+'. Feed it 1 feed.';},
+    buy:'Buy', select:'Select Seed', selected:'Selected ✓', owned:'Owned',
+    barnTitle:'Barn', barnSub:'Sell crops & animal products for MEE coins.',
+    sellOne:'Sell 1', sellAll:'Sell All', sellPrice:function(p){return 'Sells for '+p+' coins each';},
+    barnEmpty:'The barn is empty. Harvest crops and collect animal products first!',
+    makeFeed:'Make Feed', feedInfo:function(f,w){return 'Feed: '+f+' · 2 wheat → 3 feed (your wheat: '+w+')';},
+    feedMade:'+3 feed made!', needWheat:'You need 2 wheat to make feed.',
+    helpTitle:'How to Play',
+    helpSteps:[
+      'Pick a seed in the bottom bar, then tap an empty soil plot to plant it.',
+      'Tap a growing crop to water it (uses 1 water, grows faster). Water refills automatically.',
+      'When a crop glows gold, tap to harvest: earn MEE coins, XP, and the crop goes to your Barn.',
+      'Tap a hungry animal to feed it (1 feed), wait, then tap again to collect its product.',
+      'Make feed in the Barn from wheat. Sell produce, or fill villagers\u2019 Orders for bigger coins.',
+      'Buy animals & decorations in the Shop, complete Quests, level up, and unlock new crops and plots!',
+      'Progress lasts while this page stays open. Happy building — MEE Village, onward to 2027! 🐐'
+    ],
+    speechStart:'Hi! I\u2019m the MEE goat. Pick a seed below, then tap a soil plot to plant! 🌱',
+    speechQuest:function(q){return 'Our quest: '+q;},
+    speechPhrases:[
+      'One bleat. Everyone heard it. 🐐',
+      'DOGE 2013. SHIB 2020. MEE 2027!',
+      'Our village gets lovelier every day!',
+      'Don\u2019t forget to feed the animals!',
+      'Villager orders pay the biggest coins!',
+      'Water crops to harvest sooner! 💧',
+      'MEE Village will be legendary!'
+    ],
+    beautyPts:'beauty points', perHarvest:'per harvest',
+    close:'Close', seconds:'s', minutes:'m'
+  }
+};
+
+var state = {
+  lang:'id', started:false, sound:true,
+  coins:120, water:6, waterMax:10, feed:3,
+  level:1, xp:0,
+  selectedSeed:'wheat',
+  plots:[], animals:[], inventory:{}, decor:{},
+  orders:[], questIndex:0,
+  stats:{ planted:0, harvested:0, fed:0, collected:0, orders:0, earned:0, animalsBought:0, decorBought:0 },
+  speechIdx:0
+};
+for (var i=0;i<20;i++) state.plots.push({ state: i<12 ? 'empty' : 'locked', crop:null, plantedAt:0, endsAt:0, watered:false });
+state.animals.push({ type:'goat', state:'hungry', endsAt:0, total:0 });
+
+function t(k){ return L[state.lang][k]; }
+function itemName(id){ var d = CROPS[id]||PRODUCTS[id]||ANIMALS[id]||DECOR[id]; return d ? d.name[state.lang] : id; }
+function fmtTime(s){ if(s<60) return s+t('seconds'); var m=Math.floor(s/60), r=s%60; return m+t('minutes')+(r?(' '+r+t('seconds')):''); }
+function xpNeed(level){ return 50 + (level-1)*45; }
+function $(id){ return document.getElementById(id); }
+
+/* ================= SVG ART ================= */
+function coinSVG(){ return '<svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="17" fill="#f5b921" stroke="#c98a0a" stroke-width="3"/><circle cx="20" cy="20" r="12.5" fill="none" stroke="#ffe89a" stroke-width="2.5"/><path d="M13 15 q-3.5-4 1-5 q2 2.5 6 2.5 q4 0 6-2.5 q4.5 1 1 5 q-1.5 5-7 8 q-5.5-3-7-8Z" fill="#fff3cf"/></svg>'; }
+function dropSVG(){ return '<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 4 Q31 19 31 26 a11 11 0 1 1-22 0 Q9 19 20 4Z" fill="#37b6e8" stroke="#1d7fb3" stroke-width="2.5"/><ellipse cx="15.5" cy="25" rx="3.4" ry="5" fill="#bdeffb" opacity=".85"/></svg>'; }
+function feedSVG(){ return '<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M8 18 h24 l-3.5 15 a3 3 0 0 1-3 2.4 h-11 a3 3 0 0 1-3-2.4 Z" fill="#a9743a" stroke="#7a4a21" stroke-width="2.5"/><path d="M8 18 q6-7 12-2 q6-5 12 2 q-12 4-24 0Z" fill="#f2c94c" stroke="#c98a0a" stroke-width="2"/><path d="M15 13 q2-5 6-6 M22 12 q3-4 7-4" stroke="#e0a81e" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg>'; }
+function starSVG(){ return '<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 3 l4.7 10.6 11.5 1.2-8.6 7.7 2.5 11.3L20 27.9 9.9 33.8l2.5-11.3-8.6-7.7 11.5-1.2Z" fill="#f5b921" stroke="#c98a0a" stroke-width="2.4" stroke-linejoin="round"/></svg>'; }
+function flowerIconSVG(){ return '<svg viewBox="0 0 40 40" aria-hidden="true"><g><circle cx="20" cy="11" r="6.5" fill="#f28bb4"/><circle cx="29" cy="19" r="6.5" fill="#f28bb4"/><circle cx="25" cy="29" r="6.5" fill="#f28bb4"/><circle cx="15" cy="29" r="6.5" fill="#f28bb4"/><circle cx="11" cy="19" r="6.5" fill="#f28bb4"/><circle cx="20" cy="20" r="6" fill="#ffd93d" stroke="#c98a0a" stroke-width="2"/></g></svg>'; }
+function lockSVG(){ return '<svg viewBox="0 0 40 40" aria-hidden="true"><rect x="9" y="17" width="22" height="17" rx="4" fill="#8a5a2b" stroke="#5d3715" stroke-width="2.5"/><path d="M14 17 v-4 a6 6 0 0 1 12 0 v4" fill="none" stroke="#5d3715" stroke-width="3.4"/><circle cx="20" cy="25" r="3.2" fill="#ffe9a8"/></svg>'; }
+function navIcon(kind){
+  var paths = {
+    shop:'<path d="M6 15 L9 6 h22 l3 9 a5.5 5.5 0 0 1-11 0 a5.5 5.5 0 0 1-11 0 a5.5 5.5 0 0 1-6-4Z" fill="#fff" opacity=".95"/><path d="M10 24 v11 h20 V24" fill="none" stroke="#fff" stroke-width="3.2"/><rect x="16.5" y="26" width="7" height="9" rx="1.5" fill="#fff"/>',
+    barn:'<path d="M7 36 V17 L20 7 l13 10 v19 Z" fill="#fff" opacity=".95"/><path d="M14 36 V24 h12 v12 M14 24 l12 12 M26 24 L14 36" stroke="#bd6a1e" stroke-width="2.6" fill="none"/>',
+    order:'<rect x="9" y="5" width="22" height="30" rx="3" fill="#fff"/><rect x="15" y="3" width="10" height="6" rx="2" fill="#ffe9a8"/><path d="M14 16 h12 M14 22 h12 M14 28 h8" stroke="#1273a3" stroke-width="2.8" stroke-linecap="round"/>',
+    quest:'<path d="M20 4 l4.4 9.9 10.8 1.1-8 7.2 2.3 10.6L20 27.4l-9.5 5.4 2.3-10.6-8-7.2 10.8-1.1Z" fill="#ffe14d" stroke="#c98a0a" stroke-width="2.2" stroke-linejoin="round"/>',
+    help:'<circle cx="20" cy="20" r="15" fill="#fff"/><path d="M15.5 15 a4.8 4.8 0 1 1 6.8 4.4 c-1.6.7-2.3 1.6-2.3 3.6" fill="none" stroke="#1273a3" stroke-width="3.2" stroke-linecap="round"/><circle cx="20" cy="29.5" r="2.1" fill="#1273a3"/>'
+  };
+  return '<svg viewBox="0 0 40 40" aria-hidden="true">'+(paths[kind]||'')+'</svg>';
+}
+
+function sproutSVG(big){
+  var s = big?1.35:1;
+  return '<g transform="translate(50,86) scale('+s+')"><path d="M0 0 C0-14 0-24 0-34" stroke="#2f8f3e" stroke-width="5" fill="none" stroke-linecap="round"/>'
+    +'<path d="M0-26 C-16-34-24-30-27-42 C-14-44-4-38 0-26Z" fill="#4cc24f"/>'
+    +'<path d="M0-32 C14-42 23-38 27-50 C14-52 3-45 0-32Z" fill="#67d95e"/></g>';
+}
+function cropSVG(type, stage){
+  /* stage: 0 sprout, 1 growing, 2 ready */
+  var inner = '';
+  if (stage===0) inner = sproutSVG(false);
+  else if (stage===1){
+    inner = sproutSVG(true)
+      + '<ellipse cx="30" cy="72" rx="17" ry="13" fill="#3da34a"/><ellipse cx="70" cy="72" rx="17" ry="13" fill="#359544"/><ellipse cx="50" cy="62" rx="19" ry="15" fill="#4cc24f"/>';
+  } else {
+    if (type==='wheat'){
+      inner = '<g stroke="#d99a16" stroke-width="4" stroke-linecap="round"><path d="M32 90 V38"/><path d="M50 92 V28"/><path d="M68 90 V38"/></g>'
+        + '<g fill="#f2c94c" stroke="#c98a0a" stroke-width="1.6">'
+        + '<ellipse cx="32" cy="30" rx="8" ry="15"/><ellipse cx="50" cy="19" rx="9" ry="17"/><ellipse cx="68" cy="30" rx="8" ry="15"/>'
+        + '<ellipse cx="24" cy="42" rx="6.5" ry="11" transform="rotate(-24 24 42)"/><ellipse cx="76" cy="42" rx="6.5" ry="11" transform="rotate(24 76 42)"/></g>'
+        + '<path d="M18 92 q32-12 64 0 l-4 6 h-56Z" fill="#e0a81e"/>';
+    } else if (type==='carrot'){
+      inner = '<g><path d="M50 34 C40 18 30 14 22 16 C28 28 38 34 50 34Z" fill="#3da34a"/><path d="M50 34 C50 16 56 8 64 4 C66 18 60 30 50 34Z" fill="#4cc24f"/><path d="M50 34 C60 20 70 16 78 18 C72 30 62 35 50 34Z" fill="#359544"/>'
+        + '<path d="M34 38 q16-7 32 0 q-3 30-16 54 q-13-24-16-54Z" fill="#f07f13" stroke="#c95e05" stroke-width="2.5"/>'
+        + '<path d="M40 54 h13 M43 68 h11" stroke="#c95e05" stroke-width="3.4" stroke-linecap="round"/></g>';
+    } else if (type==='corn'){
+      inner = '<g><path d="M50 96 C30 78 22 52 30 30 C44 46 50 70 50 96Z" fill="#3da34a"/><path d="M50 96 C70 78 78 52 70 30 C56 46 50 70 50 96Z" fill="#359544"/>'
+        + '<ellipse cx="50" cy="46" rx="17" ry="32" fill="#ffd93d" stroke="#e0a81e" stroke-width="2.5"/>'
+        + '<g fill="#f5b921"><circle cx="42" cy="30" r="3.4"/><circle cx="53" cy="28" r="3.4"/><circle cx="62" cy="34" r="3.4"/><circle cx="40" cy="44" r="3.4"/><circle cx="51" cy="43" r="3.4"/><circle cx="61" cy="48" r="3.4"/><circle cx="43" cy="58" r="3.4"/><circle cx="54" cy="58" r="3.4"/></g></g>';
+    } else if (type==='pumpkin'){
+      inner = '<g><path d="M50 26 q2-12 12-14 q0 10-8 16Z" fill="#2f8f3e"/><path d="M50 30 C52 20 58 15 64 14" stroke="#2f8f3e" stroke-width="6" fill="none" stroke-linecap="round"/>'
+        + '<ellipse cx="50" cy="64" rx="36" ry="30" fill="#f07f13" stroke="#c95e05" stroke-width="3"/>'
+        + '<ellipse cx="50" cy="64" rx="20" ry="29" fill="none" stroke="#d96c08" stroke-width="3.4"/>'
+        + '<ellipse cx="50" cy="64" rx="7" ry="28" fill="#f58d26"/>'
+        + '<path d="M16 78 q-12 4-14 14 M84 78 q12 4 14 14" stroke="#3da34a" stroke-width="5" fill="none" stroke-linecap="round"/></g>';
+    } else if (type==='strawberry'){
+      inner = '<g><ellipse cx="28" cy="76" rx="20" ry="14" fill="#3da34a"/><ellipse cx="72" cy="76" rx="20" ry="14" fill="#359544"/><ellipse cx="50" cy="84" rx="24" ry="14" fill="#4cc24f"/>'
+        + '<g><path d="M50 30 C34 30 27 42 31 56 C35 72 45 84 50 90 C55 84 65 72 69 56 C73 42 66 30 50 30Z" fill="#e63946" stroke="#b81f30" stroke-width="2.5"/>'
+        + '<path d="M50 32 C42 22 32 20 26 24 C33 32 42 35 50 32 C58 35 67 32 74 24 C68 20 58 22 50 32Z" fill="#2f8f3e"/>'
+        + '<g fill="#ffd9de"><ellipse cx="42" cy="48" rx="2.4" ry="3.6"/><ellipse cx="57" cy="46" rx="2.4" ry="3.6"/><ellipse cx="49" cy="60" rx="2.4" ry="3.6"/><ellipse cx="40" cy="66" rx="2.4" ry="3.6"/><ellipse cx="59" cy="66" rx="2.4" ry="3.6"/></g></g>'
+        + '<circle cx="24" cy="62" r="9" fill="#e63946"/><circle cx="78" cy="60" r="10" fill="#e63946"/></g>';
+    } else if (type==='grape'){
+      inner = '<g><path d="M50 8 C50 20 50 26 50 32" stroke="#7a4a21" stroke-width="6" stroke-linecap="round"/>'
+        + '<path d="M50 16 C38 6 24 8 18 16 C28 26 42 26 50 16 C58 26 72 26 82 16 C76 8 62 6 50 16Z" fill="#2f8f3e"/>'
+        + '<g fill="#f5b921" stroke="#c98a0a" stroke-width="2.2">'
+        + '<circle cx="36" cy="42" r="12"/><circle cx="56" cy="40" r="12.5"/><circle cx="72" cy="48" r="11"/>'
+        + '<circle cx="30" cy="60" r="11.5"/><circle cx="50" cy="60" r="13"/><circle cx="69" cy="66" r="11"/>'
+        + '<circle cx="41" cy="79" r="11.5"/><circle cx="60" cy="81" r="11"/><circle cx="50" cy="94" r="10"/></g>'
+        + '<g fill="#fff3cf" opacity=".9"><circle cx="46" cy="55" r="3.6"/><circle cx="52" cy="35" r="3.2"/><circle cx="37" cy="74" r="3"/></g></g>';
+    }
+  }
+  return '<svg class="crop-svg" viewBox="0 0 100 100" aria-hidden="true">'+inner+'</svg>';
+}
+function productSVG(type){
+  var inner='';
+  if (type==='goatMilk' || type==='cowMilk'){
+    var cap = type==='goatMilk' ? '#178a6c' : '#d94f3d';
+    inner = '<rect x="38" y="8" width="24" height="12" rx="3" fill="'+cap+'"/><path d="M40 20 h20 v8 q10 6 10 18 v38 a8 8 0 0 1-8 8 H38 a8 8 0 0 1-8-8 V46 q0-12 10-18Z" fill="#ffffff" stroke="#cbbfa5" stroke-width="3"/><rect x="36" y="52" width="28" height="24" rx="4" fill="#fdeed0" stroke="#e6d3a3" stroke-width="2"/><circle cx="50" cy="64" r="7" fill="#f5b921"/>';
+  } else if (type==='egg'){
+    inner = '<ellipse cx="50" cy="56" rx="27" ry="36" fill="#fff6e3" stroke="#d9c08a" stroke-width="3"/><ellipse cx="40" cy="42" rx="8" ry="13" fill="#ffffff" opacity=".9"/>';
+  } else if (type==='wool'){
+    inner = '<g fill="#ffffff" stroke="#d8d2c4" stroke-width="2.6"><circle cx="34" cy="58" r="19"/><circle cx="56" cy="46" r="22"/><circle cx="70" cy="66" r="18"/><circle cx="48" cy="72" r="20"/></g><path d="M34 52 q10 8 20 0 M44 72 q10 8 20 0" stroke="#d8d2c4" stroke-width="3" fill="none" stroke-linecap="round"/>';
+  } else if (type==='truffle'){
+    inner = '<path d="M22 52 a28 24 0 0 1 56 0 q-6 8-14 4 q-7 7-14 2 q-7 5-14-2 q-8 4-14-4Z" fill="#6b4a2f" stroke="#4a2f18" stroke-width="3"/><path d="M40 58 h20 l4 26 a6 6 0 0 1-6 7 H42 a6 6 0 0 1-6-7Z" fill="#e8d3ae" stroke="#c4a878" stroke-width="3"/><circle cx="40" cy="38" r="4" fill="#8a6544"/><circle cx="60" cy="32" r="4.6" fill="#8a6544"/>';
+  }
+  return '<svg viewBox="0 0 100 100" aria-hidden="true">'+inner+'</svg>';
+}
+function itemSVG(id){
+  if (CROPS[id]) return cropSVG(id,2);
+  return productSVG(id);
+}
+
+function animalSVG(type){
+  var inner='';
+  if (type==='goat'){
+    inner = '<path d="M14 62 q-8 16 6 24 q10-10 8-24Z" fill="#0e5a4a"/>'
+      + '<ellipse cx="52" cy="66" rx="30" ry="21" fill="#fffaf0" stroke="#e2d6bd" stroke-width="2.5"/>'
+      + '<path d="M30 52 q22-14 44 0 l-4 16 q-18-9-36 0Z" fill="#0e5a4a"/>'
+      + '<path d="M30 52 q22-14 44 0" fill="none" stroke="#f5b921" stroke-width="3.4"/>'
+      + '<rect x="34" y="80" width="8" height="15" rx="3.5" fill="#fffaf0"/><rect x="62" y="80" width="8" height="15" rx="3.5" fill="#fffaf0"/>'
+      + '<rect x="33" y="92" width="10" height="5" rx="2" fill="#4a3520"/><rect x="61" y="92" width="10" height="5" rx="2" fill="#4a3520"/>'
+      + '<path d="M66 30 q16-20 6-30 q16 4 12 22 q-3 13-18 8Z" fill="#f5b921" stroke="#c98a0a" stroke-width="2.4"/>'
+      + '<ellipse cx="74" cy="44" rx="19" ry="17" fill="#fffaf0" stroke="#e2d6bd" stroke-width="2.5"/>'
+      + '<ellipse cx="58" cy="40" rx="9" ry="5" fill="#f6c9c9" transform="rotate(-28 58 40)"/>'
+      + '<circle cx="80" cy="42" r="3.6" fill="#33241a"/><circle cx="81.4" cy="40.6" r="1.3" fill="#fff"/>'
+      + '<ellipse cx="89" cy="52" rx="6" ry="4.6" fill="#f3e3cf"/><circle cx="90" cy="51" r="1.5" fill="#b08968"/>'
+      + '<path d="M74 60 q3 9 0 13 q-4-4-3-13Z" fill="#f3e9d4"/>';
+  } else if (type==='chicken'){
+    inner = '<path d="M22 52 q-14-16-6-30 q12 6 16 20Z" fill="#e8a13c"/>'
+      + '<ellipse cx="50" cy="64" rx="29" ry="24" fill="#ffffff" stroke="#e2d6bd" stroke-width="2.5"/>'
+      + '<ellipse cx="44" cy="66" rx="15" ry="11" fill="#f3ead6"/>'
+      + '<circle cx="76" cy="40" r="15" fill="#ffffff" stroke="#e2d6bd" stroke-width="2.5"/>'
+      + '<path d="M66 28 q-2-11 7-11 q1 6 5 3 q6-4 7 4 q-8 7-19 4Z" fill="#e63946"/>'
+      + '<path d="M89 40 l12 4-12 6Z" fill="#f5b921"/>'
+      + '<circle cx="79" cy="38" r="3.2" fill="#33241a"/><circle cx="80.2" cy="36.8" r="1.1" fill="#fff"/>'
+      + '<path d="M82 52 q4 8-2 11 q-5-5-1-11Z" fill="#e63946"/>'
+      + '<path d="M42 87 v9 M60 87 v9 M36 96 h12 M54 96 h12" stroke="#e0a81e" stroke-width="3.4" stroke-linecap="round"/>';
+  } else if (type==='sheep'){
+    inner = '<rect x="34" y="78" width="8" height="17" rx="3.5" fill="#8a7a68"/><rect x="60" y="78" width="8" height="17" rx="3.5" fill="#8a7a68"/>'
+      + '<g fill="#ffffff" stroke="#ddd6c6" stroke-width="2.4"><circle cx="32" cy="58" r="17"/><circle cx="50" cy="48" r="20"/><circle cx="66" cy="60" r="17"/><circle cx="48" cy="68" r="19"/></g>'
+      + '<ellipse cx="82" cy="52" rx="13" ry="15" fill="#a08b74"/>'
+      + '<ellipse cx="70" cy="44" rx="8" ry="4.6" fill="#8a7a68" transform="rotate(-30 70 44)"/>'
+      + '<circle cx="78" cy="36" r="9" fill="#ffffff"/><circle cx="86" cy="50" r="3" fill="#33241a"/>'
+      + '<ellipse cx="90" cy="60" rx="5" ry="4" fill="#8a7a68"/>';
+  } else if (type==='cow'){
+    inner = '<rect x="32" y="78" width="9" height="17" rx="4" fill="#ffffff"/><rect x="62" y="78" width="9" height="17" rx="4" fill="#ffffff"/>'
+      + '<ellipse cx="50" cy="62" rx="32" ry="23" fill="#ffffff" stroke="#ddd6c6" stroke-width="2.5"/>'
+      + '<path d="M28 48 q14-8 22 2 q-4 14-18 12 q-10-6-4-14Z" fill="#5b4632"/><path d="M58 66 q12-4 16 6 q-8 10-18 4 q-4-7 2-10Z" fill="#5b4632"/>'
+      + '<ellipse cx="52" cy="86" rx="13" ry="8" fill="#f6c9c9"/>'
+      + '<path d="M68 26 q-4-12 6-15 q3 8-1 15Z" fill="#e8dcc0"/><path d="M92 26 q4-12-6-15 q-3 8 1 15Z" fill="#e8dcc0"/>'
+      + '<ellipse cx="80" cy="44" rx="18" ry="19" fill="#ffffff" stroke="#ddd6c6" stroke-width="2.5"/>'
+      + '<ellipse cx="63" cy="38" rx="9" ry="5" fill="#f6c9c9" transform="rotate(-24 63 38)"/>'
+      + '<circle cx="75" cy="40" r="3.4" fill="#33241a"/><circle cx="88" cy="40" r="3.4" fill="#33241a"/>'
+      + '<ellipse cx="81" cy="56" rx="12" ry="8.5" fill="#f6c9c9"/><circle cx="76" cy="56" r="2" fill="#c97f7f"/><circle cx="86" cy="56" r="2" fill="#c97f7f"/>';
+  } else if (type==='pig'){
+    inner = '<path d="M20 54 q-10-2-9-12" stroke="#e88ca0" stroke-width="4" fill="none" stroke-linecap="round"/>'
+      + '<rect x="34" y="80" width="9" height="14" rx="4" fill="#f2a7bb"/><rect x="60" y="80" width="9" height="14" rx="4" fill="#f2a7bb"/>'
+      + '<ellipse cx="50" cy="64" rx="32" ry="23" fill="#f7b8c8" stroke="#e88ca0" stroke-width="2.5"/>'
+      + '<circle cx="80" cy="50" r="19" fill="#f7b8c8" stroke="#e88ca0" stroke-width="2.5"/>'
+      + '<path d="M66 36 l-3-12 13 6Z" fill="#f2a7bb"/><path d="M88 34 l6-11 6 12Z" fill="#f2a7bb"/>'
+      + '<circle cx="75" cy="46" r="3.2" fill="#33241a"/>'
+      + '<ellipse cx="90" cy="56" rx="9" ry="7" fill="#f28bb4"/><circle cx="87" cy="56" r="1.9" fill="#c95e86"/><circle cx="93" cy="56" r="1.9" fill="#c95e86"/>';
+  }
+  return '<svg viewBox="0 0 104 100" aria-hidden="true">'+inner+'</svg>';
+}
+function customerSVG(kind){
+  var inner='';
+  if (kind==='dog'||kind==='shiba'){
+    var fur = kind==='dog' ? '#e8b04b' : '#d97b36', cream='#fff3d6';
+    inner = '<path d="M28 34 L22 10 L44 24Z" fill="'+fur+'"/><path d="M72 34 L78 10 L56 24Z" fill="'+fur+'"/>'
+      + '<circle cx="50" cy="54" r="34" fill="'+fur+'"/>'
+      + '<ellipse cx="50" cy="68" rx="19" ry="15" fill="'+cream+'"/>'
+      + '<circle cx="38" cy="48" r="4" fill="#33241a"/><circle cx="62" cy="48" r="4" fill="#33241a"/>'
+      + '<ellipse cx="50" cy="62" rx="6" ry="4.6" fill="#33241a"/>'
+      + '<path d="M50 67 v5 M50 72 q-6 6-12 2 M50 72 q6 6 12 2" stroke="#33241a" stroke-width="2.6" fill="none" stroke-linecap="round"/>';
+  } else if (kind==='cat'){
+    inner = '<path d="M26 38 L20 12 L46 26Z" fill="#8a8f98"/><path d="M74 38 L80 12 L54 26Z" fill="#8a8f98"/>'
+      + '<path d="M29 33 L26 20 L40 27Z" fill="#f6c9c9"/><path d="M71 33 L74 20 L60 27Z" fill="#f6c9c9"/>'
+      + '<circle cx="50" cy="56" r="33" fill="#a8adb6"/>'
+      + '<circle cx="38" cy="52" r="4.4" fill="#2f6b3a"/><circle cx="62" cy="52" r="4.4" fill="#2f6b3a"/>'
+      + '<path d="M46 64 h8 l-4 5Z" fill="#e88ca0"/>'
+      + '<path d="M14 60 h18 M16 70 l17-3 M86 60 H68 M84 70 l-17-3" stroke="#6b7078" stroke-width="2.4" stroke-linecap="round"/>';
+  } else if (kind==='pig'){
+    inner = '<path d="M28 32 l-4-16 18 8Z" fill="#f2a7bb"/><path d="M72 32 l4-16-18 8Z" fill="#f2a7bb"/>'
+      + '<circle cx="50" cy="56" r="34" fill="#f7b8c8"/>'
+      + '<circle cx="38" cy="50" r="4" fill="#33241a"/><circle cx="62" cy="50" r="4" fill="#33241a"/>'
+      + '<ellipse cx="50" cy="66" rx="13" ry="10" fill="#f28bb4"/><circle cx="45" cy="66" r="2.6" fill="#c95e86"/><circle cx="55" cy="66" r="2.6" fill="#c95e86"/>';
+  } else if (kind==='rabbit'){
+    inner = '<ellipse cx="36" cy="20" rx="9" ry="20" fill="#d8d2c4"/><ellipse cx="64" cy="20" rx="9" ry="20" fill="#d8d2c4"/>'
+      + '<ellipse cx="36" cy="22" rx="4.4" ry="13" fill="#f6c9c9"/><ellipse cx="64" cy="22" rx="4.4" ry="13" fill="#f6c9c9"/>'
+      + '<circle cx="50" cy="62" r="30" fill="#efe9da"/>'
+      + '<circle cx="40" cy="58" r="3.8" fill="#33241a"/><circle cx="60" cy="58" r="3.8" fill="#33241a"/>'
+      + '<path d="M46 68 h8 l-4 5Z" fill="#e88ca0"/><rect x="45" y="76" width="10" height="9" rx="2" fill="#fff" stroke="#d8d2c4" stroke-width="1.6"/>';
+  } else { /* bear */
+    inner = '<circle cx="28" cy="30" r="13" fill="#8a5a33"/><circle cx="72" cy="30" r="13" fill="#8a5a33"/>'
+      + '<circle cx="28" cy="30" r="6.5" fill="#c99a68"/><circle cx="72" cy="30" r="6.5" fill="#c99a68"/>'
+      + '<circle cx="50" cy="56" r="34" fill="#a9743a"/>'
+      + '<ellipse cx="50" cy="68" rx="17" ry="13" fill="#e8cfa5"/>'
+      + '<circle cx="38" cy="50" r="4" fill="#33241a"/><circle cx="62" cy="50" r="4" fill="#33241a"/>'
+      + '<ellipse cx="50" cy="62" rx="6.5" ry="5" fill="#33241a"/>';
+  }
+  return '<svg viewBox="0 0 100 100" aria-hidden="true">'+inner+'</svg>';
+}
+function decorSVG(type){
+  var inner='';
+  if (type==='flowers'){
+    inner = '<ellipse cx="50" cy="84" rx="42" ry="13" fill="#5da83a"/>'
+      + '<g stroke="#2f8f3e" stroke-width="3.4" stroke-linecap="round"><path d="M26 84 V58"/><path d="M50 86 V50"/><path d="M74 84 V58"/></g>'
+      + '<g><circle cx="26" cy="48" r="11" fill="#f28bb4"/><circle cx="26" cy="48" r="4.6" fill="#ffd93d"/>'
+      + '<circle cx="50" cy="40" r="13" fill="#e63946"/><circle cx="50" cy="40" r="5.4" fill="#ffd93d"/>'
+      + '<circle cx="74" cy="48" r="11" fill="#9b7ede"/><circle cx="74" cy="48" r="4.6" fill="#ffd93d"/></g>';
+  } else if (type==='lantern'){
+    inner = '<rect x="46" y="34" width="8" height="58" rx="3" fill="#5d3715"/><rect x="34" y="90" width="32" height="7" rx="3" fill="#5d3715"/>'
+      + '<path d="M34 34 L50 16 L66 34Z" fill="#0e5a4a"/><rect x="38" y="34" width="24" height="28" rx="5" fill="#ffe9a8" stroke="#c98a0a" stroke-width="3"/>'
+      + '<circle cx="50" cy="48" r="8" fill="#ffd93d"/><circle cx="50" cy="48" r="17" fill="#ffd93d" opacity=".28"/>';
+  } else if (type==='appleTree'){
+    inner = '<path d="M44 96 q2-26 6-40 q4 14 6 40Z" fill="#7a4a21"/><path d="M50 62 q-16-8-22-22 M50 58 q16-10 20-24" stroke="#7a4a21" stroke-width="7" fill="none" stroke-linecap="round"/>'
+      + '<g fill="#3da34a"><circle cx="30" cy="40" r="19"/><circle cx="54" cy="28" r="23"/><circle cx="74" cy="44" r="18"/><circle cx="50" cy="48" r="20"/></g>'
+      + '<g fill="#e63946"><circle cx="34" cy="38" r="5.4"/><circle cx="58" cy="26" r="5.4"/><circle cx="72" cy="48" r="5.4"/><circle cx="48" cy="52" r="5.4"/><circle cx="24" cy="54" r="4.6"/></g>';
+  } else if (type==='fountain'){
+    inner = '<ellipse cx="50" cy="84" rx="44" ry="14" fill="#b8c4cc" stroke="#8a99a3" stroke-width="3"/>'
+      + '<ellipse cx="50" cy="81" rx="37" ry="10" fill="#5ec8e8"/>'
+      + '<rect x="44" y="48" width="12" height="32" rx="4" fill="#b8c4cc" stroke="#8a99a3" stroke-width="2.6"/>'
+      + '<ellipse cx="50" cy="48" rx="24" ry="8" fill="#b8c4cc" stroke="#8a99a3" stroke-width="2.6"/><ellipse cx="50" cy="46" rx="19" ry="5.6" fill="#5ec8e8"/>'
+      + '<path d="M50 44 q0-22 0-30 M50 16 q-14 4-18 20 M50 16 q14 4 18 20" stroke="#8fe3ff" stroke-width="4.4" fill="none" stroke-linecap="round"/>'
+      + '<circle cx="50" cy="13" r="5" fill="#8fe3ff"/>';
+  } else if (type==='windmill'){
+    inner = '<path d="M36 96 L44 38 h12 L64 96Z" fill="#f3e3c2" stroke="#c4a878" stroke-width="3"/>'
+      + '<path d="M40 38 L50 24 L60 38Z" fill="#b3543a"/><rect x="45" y="76" width="11" height="20" rx="5" fill="#7a4a21"/>'
+      + '<g fill="#fff8e7" stroke="#c4a878" stroke-width="2.4">'
+      + '<path d="M50 30 L50 2 L60 6 L54 30Z"/><path d="M50 30 L78 30 L74 40 L50 34Z"/>'
+      + '<path d="M50 30 L50 58 L40 54 L46 30Z"/><path d="M50 30 L22 30 L26 20 L46 26Z"/></g>'
+      + '<circle cx="50" cy="30" r="5.4" fill="#7a4a21"/>';
+  } else if (type==='monument'){
+    inner = '<ellipse cx="50" cy="92" rx="34" ry="8" fill="rgba(0,0,0,.22)"/>'
+      + '<path d="M28 92 L34 30 Q36 12 52 8 Q72 12 74 34 L76 92Z" fill="#39404a" stroke="#232a35" stroke-width="3"/>'
+      + '<path d="M38 30 q-9-13 3-16 q2 6 11 6 q9 0 11-6 q12 3 3 16 q-3 11-14 16 q-11-5-14-16Z" fill="#ffd93d"/>'
+      + '<text x="52" y="70" text-anchor="middle" font-family="Baloo 2, cursive" font-weight="800" font-size="19" fill="#ffe89a">MEE</text>'
+      + '<text x="52" y="88" text-anchor="middle" font-family="Baloo 2, cursive" font-weight="800" font-size="16" fill="#ffd93d">2027</text>';
+  }
+  return '<svg viewBox="0 0 100 100" aria-hidden="true">'+inner+'</svg>';
+}
+function barnSVG(){
+  return '<svg viewBox="0 0 220 190" aria-hidden="true">'
+    + '<rect x="168" y="34" width="38" height="128" rx="8" fill="#c3ccd4" stroke="#8a99a3" stroke-width="3"/>'
+    + '<path d="M168 46 a19 16 0 0 1 38 0Z" fill="#9fb0bc"/>'
+    + '<path d="M176 70 h22 M176 96 h22 M176 122 h22" stroke="#8a99a3" stroke-width="3"/>'
+    + '<rect x="22" y="82" width="150" height="84" fill="#c94f3d" stroke="#8f3222" stroke-width="3.5"/>'
+    + '<path d="M10 86 L58 34 h78 l46 52Z" fill="#8f3222"/>'
+    + '<path d="M22 82 L64 40 h66 l42 42" fill="none" stroke="#fff3d6" stroke-width="5"/>'
+    + '<rect x="80" y="48" width="34" height="30" rx="3" fill="#fff3d6" stroke="#8f3222" stroke-width="3"/>'
+    + '<path d="M80 48 l34 30 M114 48 L80 78" stroke="#8f3222" stroke-width="3"/>'
+    + '<rect x="66" y="112" width="62" height="54" fill="#a83a2a" stroke="#fff3d6" stroke-width="4"/>'
+    + '<path d="M66 112 l62 54 M128 112 l-62 54" stroke="#fff3d6" stroke-width="4"/>'
+    + '<rect x="34" y="100" width="24" height="24" rx="3" fill="#ffe9a8" stroke="#fff3d6" stroke-width="3.4"/>'
+    + '<rect x="138" y="100" width="24" height="24" rx="3" fill="#ffe9a8" stroke="#fff3d6" stroke-width="3.4"/>'
+    + '<g><rect x="6" y="146" width="42" height="22" rx="9" fill="#f2c94c" stroke="#c98a0a" stroke-width="2.6"/><path d="M14 146 v22 M27 146 v22 M40 146 v22" stroke="#c98a0a" stroke-width="2.2"/></g>'
+    + '</svg>';
+}
+/* Mascot: white fluffy goat, big curved gold horns, dark-green gold-trimmed cloak
+   with gold maple leaf, brown backpack with map scroll, gold compass pendant. */
+function mascotSVG(){
+  return '<svg viewBox="0 0 260 240" role="img" aria-label="MEE goat mascot">'
+    /* cloak flowing behind */
+    + '<path d="M118 96 C66 92 26 118 12 168 C8 184 20 194 38 188 C30 206 48 218 72 206 C92 196 112 178 122 152Z" fill="#0e5a4a"/>'
+    + '<path d="M118 96 C66 92 26 118 12 168 C8 184 20 194 38 188 C30 206 48 218 72 206 C92 196 112 178 122 152" fill="none" stroke="#f5b921" stroke-width="5" stroke-linecap="round"/>'
+    /* gold maple leaf on cloak */
+    + '<g transform="translate(66,150) scale(1.15)" fill="#f5b921"><path d="M0-16 L4-6 L13-11 L9-1 L18-2 L10 5 L16 10 L6 10 L7 19 L2 12 L0 20 L-2 12 L-7 19 L-6 10 L-16 10 L-10 5 L-18-2 L-9-1 L-13-11 L-4-6Z"/></g>'
+    /* backpack + scroll */
+    + '<rect x="96" y="78" width="52" height="58" rx="14" fill="#8a5a33" stroke="#5d3715" stroke-width="3.5"/>'
+    + '<path d="M96 102 h52" stroke="#5d3715" stroke-width="3.5"/><rect x="114" y="96" width="16" height="14" rx="3" fill="none" stroke="#f5b921" stroke-width="3.4"/>'
+    + '<g transform="rotate(-24 112 66)"><rect x="84" y="54" width="56" height="20" rx="10" fill="#f3e3c2" stroke="#c4a878" stroke-width="3"/><ellipse cx="140" cy="64" rx="8" ry="10" fill="#e8d3ae" stroke="#c4a878" stroke-width="3"/><ellipse cx="140" cy="64" rx="3.6" ry="5" fill="none" stroke="#c4a878" stroke-width="2.2"/></g>'
+    /* legs + hooves */
+    + '<rect x="128" y="176" width="19" height="42" rx="9" fill="#fffaf0"/><rect x="176" y="176" width="19" height="42" rx="9" fill="#fffaf0"/>'
+    + '<rect x="125" y="212" width="25" height="13" rx="5" fill="#4a3520"/><rect x="173" y="212" width="25" height="13" rx="5" fill="#4a3520"/>'
+    /* body */
+    + '<ellipse cx="162" cy="150" rx="58" ry="46" fill="#fffaf0"/>'
+    + '<path d="M112 128 q50-30 100 0 l-8 34 q-42-20-84 0Z" fill="#0e5a4a"/>'
+    + '<path d="M112 128 q50-30 100 0" fill="none" stroke="#f5b921" stroke-width="5"/>'
+    + '<path d="M120 162 q42-20 84 0" fill="none" stroke="#f5b921" stroke-width="4"/>'
+    /* fluffy collar */
+    + '<g fill="#ffffff"><circle cx="150" cy="112" r="15"/><circle cx="172" cy="106" r="16"/><circle cx="194" cy="112" r="14"/></g>'
+    /* compass pendant */
+    + '<path d="M168 116 L186 146" stroke="#7a4a21" stroke-width="5"/>'
+    + '<circle cx="190" cy="158" r="16" fill="#f5b921" stroke="#c98a0a" stroke-width="3.5"/>'
+    + '<circle cx="190" cy="158" r="11" fill="#fff8e7"/>'
+    + '<path d="M190 149 L194 158 L190 167 L186 158Z" fill="#d94f3d"/><path d="M181 158 L190 154 L199 158 L190 162Z" fill="#1273a3"/>'
+    /* horns (big, gold, curved) */
+    + '<path d="M176 52 C150 14 108 6 88 34 C74 54 88 78 112 76 C96 70 92 52 104 40 C122 22 156 30 168 60Z" fill="#f5b921" stroke="#c98a0a" stroke-width="3"/>'
+    + '<path d="M96 44 q14 8 30 4 M104 28 q16 6 32 0 M128 16 q14 4 26 12" stroke="#c98a0a" stroke-width="3.4" fill="none" stroke-linecap="round"/>'
+    + '<path d="M206 44 C222 18 248 16 254 34 C258 48 244 58 232 50 C244 48 246 34 236 30 C224 26 214 38 214 52Z" fill="#f5b921" stroke="#c98a0a" stroke-width="3"/>'
+    /* ears */
+    + '<ellipse cx="150" cy="74" rx="24" ry="11" fill="#fffaf0" transform="rotate(-24 150 74)"/>'
+    + '<ellipse cx="152" cy="75" rx="15" ry="6" fill="#f6c9c9" transform="rotate(-24 152 75)"/>'
+    /* head */
+    + '<ellipse cx="196" cy="80" rx="46" ry="42" fill="#fffaf0"/>'
+    + '<g fill="#ffffff"><circle cx="176" cy="48" r="13"/><circle cx="198" cy="42" r="14"/><circle cx="218" cy="50" r="11"/></g>'
+    /* muzzle + tongue + beard */
+    + '<ellipse cx="222" cy="98" rx="24" ry="18" fill="#f7ecda"/>'
+    + '<circle cx="230" cy="92" r="3.4" fill="#b08968"/><circle cx="216" cy="94" r="2.6" fill="#b08968"/>'
+    + '<path d="M214 108 q10 8 22 2 q-2 14-13 15 q-10-1-9-17Z" fill="#f28bb4"/>'
+    + '<path d="M196 116 q4 20-2 30 q-9-10-6-30Z" fill="#f3e9d4"/>'
+    /* eye + brow + cheek */
+    + '<ellipse cx="200" cy="76" rx="11" ry="13" fill="#ffffff"/>'
+    + '<circle cx="203" cy="78" r="7.6" fill="#6b3f14"/><circle cx="203" cy="78" r="3.8" fill="#241408"/><circle cx="206" cy="74" r="2.4" fill="#fff"/>'
+    + '<path d="M186 58 q14-8 27-2" stroke="#4a3520" stroke-width="5.4" fill="none" stroke-linecap="round"/>'
+    + '<circle cx="182" cy="96" r="8" fill="#f6c9c9" opacity=".75"/>'
+    + '</svg>';
+}
+
+/* ================= SOUND ================= */
+var audioCtx = null;
+function beep(freq, dur, type, vol, delay, slideTo){
+  if (!state.sound) return;
+  try{
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    var t0 = audioCtx.currentTime + (delay||0);
+    var o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.type = type||'sine'; o.frequency.setValueAtTime(freq, t0);
+    if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t0+dur);
+    g.gain.setValueAtTime(vol||0.12, t0);
+    g.gain.exponentialRampToValueAtTime(0.001, t0+dur);
+    o.connect(g); g.connect(audioCtx.destination);
+    o.start(t0); o.stop(t0+dur+0.02);
+  }catch(e){}
+}
+function sfx(name){
+  if (name==='plant'){ beep(320,.14,'sine',.12,0,520); }
+  else if (name==='water'){ beep(700,.22,'sine',.09,0,380); beep(950,.18,'sine',.06,.07,520); }
+  else if (name==='harvest'){ beep(660,.12,'triangle',.14); beep(880,.14,'triangle',.14,.09); beep(1180,.2,'triangle',.13,.18); }
+  else if (name==='coin'){ beep(1240,.1,'square',.05); beep(1660,.18,'square',.05,.08); }
+  else if (name==='ready'){ beep(990,.14,'sine',.1); beep(1320,.2,'sine',.1,.12); }
+  else if (name==='feed'){ beep(440,.12,'triangle',.12,0,330); beep(520,.12,'triangle',.1,.13,390); }
+  else if (name==='level'){ [523,659,784,1046].forEach(function(f,i){ beep(f,.24,'triangle',.15,i*.13); }); }
+  else if (name==='bleat'){
+    if (!state.sound) return;
+    try{
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state==='suspended') audioCtx.resume();
+      var t0 = audioCtx.currentTime, o = audioCtx.createOscillator(), g = audioCtx.createGain(), lfo = audioCtx.createOscillator(), lg = audioCtx.createGain();
+      o.type='sawtooth'; o.frequency.setValueAtTime(620,t0); o.frequency.exponentialRampToValueAtTime(430,t0+.42);
+      lfo.frequency.value=26; lg.gain.value=70; lfo.connect(lg); lg.connect(o.frequency);
+      g.gain.setValueAtTime(0.0001,t0); g.gain.exponentialRampToValueAtTime(.07,t0+.06); g.gain.exponentialRampToValueAtTime(.0001,t0+.46);
+      o.connect(g); g.connect(audioCtx.destination); o.start(t0); lfo.start(t0); o.stop(t0+.5); lfo.stop(t0+.5);
+    }catch(e){}
+  }
+  else if (name==='error'){ beep(200,.2,'square',.06,0,150); }
+  else if (name==='click'){ beep(800,.06,'sine',.06); }
+}
+
+/* ================= HELPERS ================= */
+var toastTimer = null;
+function toast(msg){
+  var el = $('toast'); el.textContent = msg; el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function(){ el.classList.remove('show'); }, 2600);
+}
+function say(msg){ $('speech').textContent = msg; }
+function floatText(anchorEl, text, cls){
+  if (!anchorEl) return;
+  var scene = $('scene'), sr = scene.getBoundingClientRect(), r = anchorEl.getBoundingClientRect();
+  var d = document.createElement('div');
+  d.className = 'float-text ' + (cls||'');
+  d.textContent = text;
+  d.style.left = (r.left - sr.left + r.width/2) + 'px';
+  d.style.top = (r.top - sr.top + r.height/2) + 'px';
+  scene.appendChild(d);
+  setTimeout(function(){ d.remove(); }, 1300);
+}
+function confetti(anchorEl){
+  var scene = $('scene'), sr = scene.getBoundingClientRect();
+  var cx = sr.width/2, cy = 120;
+  if (anchorEl){ var r = anchorEl.getBoundingClientRect(); cx = r.left - sr.left + r.width/2; cy = r.top - sr.top; }
+  var colors = ['#f5b921','#35b06f','#e86a9a','#37b6e8','#e63946','#ffd93d'];
+  for (var i=0;i<26;i++){
+    var d = document.createElement('div');
+    d.className='confetti';
+    d.style.left = cx+'px'; d.style.top = cy+'px';
+    d.style.background = colors[i%colors.length];
+    d.style.setProperty('--dx', (Math.random()*260-130)+'px');
+    d.style.animationDelay = (Math.random()*0.18)+'s';
+    scene.appendChild(d);
+    (function(el){ setTimeout(function(){ el.remove(); }, 1900); })(d);
+  }
+}
+function addCoins(n, anchorEl, silent){
+  state.coins += n;
+  if (n>0) state.stats.earned += n;
+  var pill = $('coinPill'); pill.classList.remove('bump'); void pill.offsetWidth; pill.classList.add('bump');
+  if (anchorEl && !silent) floatText(anchorEl, (n>0?'+':'')+n+' 🪙', '');
+  renderHUD();
+}
+function addXP(n, anchorEl){
+  state.xp += n;
+  if (anchorEl) floatText(anchorEl, '+'+n+' XP', 'xp');
+  var leveled = false;
+  while (state.xp >= xpNeed(state.level)){
+    state.xp -= xpNeed(state.level);
+    state.level++;
+    leveled = true;
+    var bonus = 25 * state.level;
+    state.coins += bonus; state.stats.earned += bonus;
+    state.water = state.waterMax;
+    toast(t('levelUp')(state.level) + ' ' + t('levelUpReward')(bonus));
+    var unlocks = [];
+    Object.keys(CROPS).forEach(function(k){ if (CROPS[k].lvl===state.level) unlocks.push(itemName(k)); });
+    Object.keys(ANIMALS).forEach(function(k){ if (ANIMALS[k].lvl===state.level) unlocks.push(itemName(k)); });
+    Object.keys(DECOR).forEach(function(k){ if (DECOR[k].lvl===state.level) unlocks.push(itemName(k)); });
+    if (unlocks.length) setTimeout(function(){ toast('🔓 ' + t('unlocked')(unlocks.join(', '))); }, 2700);
+    say(t('levelUp')(state.level) + ' ' + t('speechPhrases')[1]);
+  }
+  if (leveled){ sfx('level'); confetti(null); renderAll(); }
+  renderHUD();
+}
+function spendCoins(n){
+  if (state.coins < n){ toast(t('notEnoughCoins')); sfx('error'); return false; }
+  state.coins -= n; renderHUD(); return true;
+}
+function invCount(id){ return state.inventory[id]||0; }
+function addInv(id, n){ state.inventory[id] = invCount(id)+n; if (state.inventory[id]<=0) delete state.inventory[id]; }
+function beautyTotal(){
+  var sum=0; Object.keys(state.decor).forEach(function(k){ sum += DECOR[k].beauty * state.decor[k]; });
+  return sum;
+}
+
+/* ================= RENDER ================= */
+function renderHUD(){
+  $('levelNum').textContent = state.level;
+  $('xpLabel').textContent = t('level')+' '+state.level+' · '+state.xp+'/'+xpNeed(state.level)+' XP';
+  $('xpFill').style.width = Math.min(100, state.xp/xpNeed(state.level)*100)+'%';
+  $('coinCount').textContent = state.coins;
+  $('waterCount').textContent = state.water+'/'+state.waterMax;
+  $('feedCount').textContent = state.feed;
+  $('beautyNum').textContent = beautyTotal();
+}
+function plotPrice(idx){ return idx<16 ? {coins:150, lvl:2} : {coins:350, lvl:4}; }
+function renderField(){
+  var f = $('field'); f.innerHTML='';
+  state.plots.forEach(function(p, idx){
+    var b = document.createElement('button');
+    b.className = 'plot' + (p.state==='locked' ? ' locked' : '') + (p.state==='ready' ? ' ready' : '') + (p.watered && p.state==='growing' ? ' watered' : '');
+    b.dataset.idx = idx;
+    if (p.state==='locked'){
+      var pr = plotPrice(idx);
+      b.innerHTML = '<span class="lock-box">'+lockSVG()+'<br>'+t('needLevel')+' '+pr.lvl+'<br><span class="price">🪙 '+pr.coins+'</span></span>';
+      b.setAttribute('aria-label', t('plotLocked')(pr.coins, pr.lvl));
+    } else if (p.state==='empty'){
+      b.innerHTML = '<span class="empty-hint">+</span>';
+      b.setAttribute('aria-label', t('tapEmpty'));
+    } else {
+      var now = Date.now();
+      var total = CROPS[p.crop].time*1000;
+      var prog = p.state==='ready' ? 1 : Math.min(1, 1 - (p.endsAt-now)/total);
+      var stage = p.state==='ready' ? 2 : (prog<0.35 ? 0 : 1);
+      var remain = Math.max(0, Math.ceil((p.endsAt-now)/1000));
+      b.innerHTML = cropSVG(p.crop, stage)
+        + (p.state==='growing' ? '<span class="p-time">'+fmtTime(remain)+'</span><span class="p-prog"><i style="width:'+(prog*100)+'%"></i></span>' : '');
+      b.setAttribute('aria-label', itemName(p.crop) + (p.state==='ready' ? ' — '+t('ready') : ' — '+fmtTime(remain)));
+    }
+    b.addEventListener('click', function(){ onPlotTap(idx, b); });
+    f.appendChild(b);
+  });
+  $('selectedSeedNote').textContent = '🌱 ' + t('selectedSeed') + itemName(state.selectedSeed) + ' · 🪙' + CROPS[state.selectedSeed].cost + ' — ' + t('tapEmpty');
+}
+function renderAnimals(){
+  var wrap = $('animals'); wrap.innerHTML='';
+  state.animals.forEach(function(a, idx){
+    var b = document.createElement('button');
+    b.className = 'animal' + (a.state==='ready' ? ' ready' : '');
+    b.dataset.idx = idx;
+    var bubble='', progHtml='', timeHtml='';
+    if (a.state==='hungry'){ bubble = '<span class="bubble" title="'+t('hungry')+'">🍽️</span>'; }
+    else if (a.state==='ready'){ bubble = '<span class="bubble">'+productSVG(ANIMALS[a.type].product)+'</span>'; }
+    else {
+      var now=Date.now(), prog=Math.min(1, 1-(a.endsAt-now)/(a.total*1000));
+      var remain=Math.max(0, Math.ceil((a.endsAt-now)/1000));
+      progHtml = '<span class="a-prog"><i style="width:'+(prog*100)+'%"></i></span>';
+      timeHtml = '<span class="a-time">'+fmtTime(remain)+'</span>';
+    }
+    b.innerHTML = bubble + animalSVG(a.type) + '<span class="a-name">'+itemName(a.type)+'</span>' + progHtml + timeHtml;
+    b.setAttribute('aria-label', itemName(a.type));
+    b.addEventListener('click', function(){ onAnimalTap(idx, b); });
+    wrap.appendChild(b);
+  });
+}
+function renderSeeds(){
+  var tray = $('seedTray'); tray.innerHTML='';
+  Object.keys(CROPS).forEach(function(k){
+    var c = CROPS[k], locked = state.level < c.lvl;
+    var b = document.createElement('button');
+    b.className = 'seed-card' + (state.selectedSeed===k && !locked ? ' selected' : '') + (locked ? ' locked' : '');
+    b.innerHTML = (locked ? '<span class="s-lock">'+t('needLevel')+' '+c.lvl+'</span>' : '')
+      + cropSVG(k,2)
+      + '<span class="s-name">'+itemName(k)+'</span>'
+      + '<span class="s-cost">'+coinSVG()+c.cost+' · '+fmtTime(c.time)+'</span>';
+    b.setAttribute('aria-label', itemName(k));
+    b.addEventListener('click', function(){
+      if (locked){ toast('🔒 '+t('unlockAt')+c.lvl+' — '+itemName(k)); sfx('error'); return; }
+      state.selectedSeed = k; sfx('click'); renderSeeds(); renderField();
+    });
+    tray.appendChild(b);
+  });
+}
+function orderCanFill(o){
+  return o.items.every(function(it){ return invCount(it.id) >= it.qty; });
+}
+function renderOrders(){
+  var wrap = $('orders'); wrap.innerHTML='';
+  var readyCount = 0;
+  state.orders.forEach(function(o, idx){
+    var can = orderCanFill(o);
+    if (can) readyCount++;
+    var card = document.createElement('div'); card.className='order';
+    var chips = o.items.map(function(it){
+      var have = invCount(it.id), ok = have>=it.qty;
+      return '<span class="need-chip'+(ok?' ok':'')+'">'+itemSVG(it.id)+itemName(it.id)+' ×'+it.qty+' <span class="have">('+have+')</span></span>';
+    }).join('');
+    card.innerHTML =
+      '<div class="order-head"><span class="avatar">'+customerSVG(o.customer.kind)+'</span>'
+      + '<span class="cust">'+o.customer.name[state.lang]+'</span>'
+      + '<span class="reward">🪙 '+o.coins+'<br>⭐ '+o.xp+' XP</span></div>'
+      + '<div class="order-items">'+chips+'</div>'
+      + '<div class="order-actions">'
+      + '<button class="btn small grow" data-deliver="'+idx+'" '+(can?'':'disabled')+'>'+t('deliver')+'</button>'
+      + '<button class="btn small ghost" data-skip="'+idx+'">'+t('skip')+'</button></div>';
+    wrap.appendChild(card);
+  });
+  var badge = $('ordersBadge');
+  badge.textContent = readyCount;
+  badge.classList.toggle('hidden', readyCount===0);
+  wrap.querySelectorAll('[data-deliver]').forEach(function(btn){
+    btn.addEventListener('click', function(){ deliverOrder(parseInt(btn.dataset.deliver,10), btn); });
+  });
+  wrap.querySelectorAll('[data-skip]').forEach(function(btn){
+    btn.addEventListener('click', function(){
+      state.orders[parseInt(btn.dataset.skip,10)] = makeOrder();
+      toast(t('orderSkip')); sfx('click'); renderOrders();
+    });
+  });
+}
+function questProgress(q){
+  if (q.stat==='level') return state.level;
+  return state.stats[q.stat]||0;
+}
+function renderQuest(){
+  var body = $('questBody');
+  if (state.questIndex >= QUESTS.length){
+    body.innerHTML = '<div class="quest-text">'+t('questAllDone')+'</div>';
+    $('questBadge').classList.add('hidden');
+    return;
+  }
+  var q = QUESTS[state.questIndex];
+  var prog = Math.min(questProgress(q), q.target);
+  var done = questProgress(q) >= q.target;
+  body.innerHTML =
+    '<div class="quest-text">'+q.text[state.lang]+'</div>'
+    + '<div class="quest-progress"><i style="width:'+(prog/q.target*100)+'%"></i></div>'
+    + '<div class="quest-reward">'+prog+' / '+q.target+' · '+t('reward')+': 🪙 '+q.coins+' · ⭐ '+q.xp+' XP</div>'
+    + '<button class="btn gold" id="claimQuestBtn" '+(done?'':'disabled')+' style="width:100%;">🎁 '+t('claim')+'</button>';
+  $('questBadge').classList.toggle('hidden', !done);
+  var btn = $('claimQuestBtn');
+  if (btn) btn.addEventListener('click', function(){ claimQuest(btn); });
+}
+function renderDecor(){
+  var row = $('decorRow'); row.innerHTML='';
+  var keys = Object.keys(state.decor).filter(function(k){ return state.decor[k]>0; });
+  if (!keys.length){
+    row.innerHTML = '<div class="decor-empty">✨ '+(state.lang==='id'?'Area dekorasi — beli di Toko untuk memperindah desa!':'Decoration area — buy in the Shop to beautify the village!')+'</div>';
+    return;
+  }
+  keys.forEach(function(k){
+    var d = document.createElement('div'); d.className='decor-item';
+    d.innerHTML = decorSVG(k) + (state.decor[k]>1 ? '<span class="d-count">×'+state.decor[k]+'</span>' : '');
+    d.title = itemName(k);
+    row.appendChild(d);
+  });
+}
+function renderStaticText(){
+  document.documentElement.lang = state.lang;
+  $('startDesc').textContent = t('startDesc');
+  $('playBtn').textContent = t('play');
+  $('watermark').textContent = t('watermark');
+  $('startWatermark').textContent = t('watermark');
+  $('langBtn').textContent = '🌐 ' + (state.lang==='id' ? 'ID' : 'EN');
+  $('langIdBtn').classList.toggle('active', state.lang==='id');
+  $('langEnBtn').classList.toggle('active', state.lang==='en');
+  $('penLabel').textContent = '🐐 ' + t('pen');
+  $('fieldTitle').textContent = t('field');
+  $('plantAllBtn').textContent = '🌱 ' + t('plantAll');
+  $('harvestAllBtn').textContent = '🧺 ' + t('harvestAll');
+  $('questTitle').textContent = t('questTitle');
+  $('questSub').textContent = t('questSub');
+  $('ordersTitle').textContent = t('ordersTitle');
+  $('ordersSub').textContent = t('ordersSub');
+  $('beautyLabel').textContent = t('beauty');
+  $('decorShopBtn').textContent = '✨ ' + t('decorBtn');
+  document.querySelectorAll('[data-i18n]').forEach(function(el){ el.textContent = t(el.dataset.i18n); });
+}
+function renderAll(){
+  renderStaticText(); renderHUD(); renderField(); renderAnimals(); renderSeeds(); renderOrders(); renderQuest(); renderDecor();
+}
+
+/* ================= ACTIONS ================= */
+function plantPlot(idx, el, quiet){
+  var p = state.plots[idx], c = CROPS[state.selectedSeed];
+  if (p.state!=='empty') return false;
+  if (!spendCoins(c.cost)) return false;
+  var now = Date.now();
+  p.state='growing'; p.crop=state.selectedSeed; p.plantedAt=now; p.endsAt=now + c.time*1000; p.watered=false;
+  state.stats.planted++;
+  if (!quiet){ sfx('plant'); floatText(el, '🌱 '+itemName(p.crop), 'item'); }
+  return true;
+}
+function harvestPlot(idx, el, quiet){
+  var p = state.plots[idx];
+  if (p.state!=='ready') return false;
+  var c = CROPS[p.crop], cropId = p.crop;
+  p.state='empty'; p.crop=null; p.watered=false;
+  addInv(cropId, 1);
+  state.stats.harvested++;
+  if (!quiet){
+    sfx('harvest');
+    floatText(el, '+1 '+itemName(cropId), 'item');
+  }
+  addCoins(c.coin, el, quiet);
+  addXP(c.xp, quiet ? null : el);
+  return true;
+}
+function onPlotTap(idx, el){
+  var p = state.plots[idx];
+  if (p.state==='locked'){
+    var pr = plotPrice(idx);
+    if (state.level < pr.lvl){ toast('🔒 '+t('unlockAt')+pr.lvl); sfx('error'); return; }
+    if (!spendCoins(pr.coins)) return;
+    p.state='empty';
+    toast('🎉 '+t('plotUnlocked')); sfx('level'); confetti(el);
+    renderField(); return;
+  }
+  if (p.state==='empty'){
+    if (plantPlot(idx, el)) { renderField(); renderQuest(); }
+    return;
+  }
+  if (p.state==='growing'){
+    if (state.water<=0){ toast(t('noWater')); sfx('error'); return; }
+    state.water--;
+    var now=Date.now(), remain=p.endsAt-now;
+    p.endsAt = now + remain*0.55;
+    p.watered = true;
+    sfx('water'); floatText(el,'💧','item'); toast(t('watered'));
+    renderHUD(); renderField();
+    return;
+  }
+  if (p.state==='ready'){
+    harvestPlot(idx, el);
+    renderField(); renderOrders(); renderQuest();
+  }
+}
+function onAnimalTap(idx, el){
+  var a = state.animals[idx], def = ANIMALS[a.type];
+  if (a.state==='hungry'){
+    if (state.feed<=0){ toast(t('noFeed')); sfx('error'); openBarn(); return; }
+    state.feed--;
+    a.state='producing'; a.total=def.time; a.endsAt=Date.now()+def.time*1000;
+    state.stats.fed++;
+    sfx('feed'); floatText(el,'🍽️','item');
+    toast(t('fedAnimal')(itemName(a.type)));
+    renderHUD(); renderAnimals(); renderQuest();
+    return;
+  }
+  if (a.state==='ready'){
+    a.state='hungry';
+    addInv(def.product, 1);
+    state.stats.collected++;
+    sfx('harvest');
+    floatText(el, '+1 '+itemName(def.product), 'item');
+    addXP(PRODUCTS[def.product].xp, el);
+    renderAnimals(); renderOrders();
+    return;
+  }
+  toast(itemName(a.type)+' · '+fmtTime(Math.max(0,Math.ceil((a.endsAt-Date.now())/1000))));
+}
+function makeOrder(first){
+  var pool = [];
+  Object.keys(CROPS).forEach(function(k){ if (state.level>=CROPS[k].lvl) pool.push(k); });
+  var ownedProducts = {};
+  state.animals.forEach(function(a){ ownedProducts[ANIMALS[a.type].product]=true; });
+  Object.keys(ownedProducts).forEach(function(k){ pool.push(k); });
+  var items=[], used={};
+  var nItems = (state.level>=2 && Math.random()<0.45) ? 2 : 1;
+  for (var i=0;i<nItems;i++){
+    var id = pool[Math.floor(Math.random()*pool.length)];
+    if (used[id]) continue; used[id]=true;
+    var base = CROPS[id] ? CROPS[id].sell : PRODUCTS[id].sell;
+    var qty = base>=50 ? 1+Math.floor(Math.random()*2) : 2+Math.floor(Math.random()*4);
+    items.push({ id:id, qty:qty });
+  }
+  var sellSum = items.reduce(function(s,it){ return s + (CROPS[it.id]?CROPS[it.id].sell:PRODUCTS[it.id].sell)*it.qty; },0);
+  var qtySum = items.reduce(function(s,it){ return s+it.qty; },0);
+  return {
+    customer: CUSTOMERS[Math.floor(Math.random()*CUSTOMERS.length)],
+    items: items,
+    coins: Math.round(sellSum*1.6)+6,
+    xp: qtySum*2+4
+  };
+}
+function deliverOrder(idx, el){
+  var o = state.orders[idx];
+  if (!orderCanFill(o)) return;
+  o.items.forEach(function(it){ addInv(it.id, -it.qty); });
+  state.stats.orders++;
+  sfx('coin'); confetti(el);
+  toast('🎉 '+t('orderDone'));
+  addCoins(o.coins, el);
+  addXP(o.xp, el);
+  state.orders[idx] = makeOrder();
+  renderOrders(); renderQuest();
+}
+function claimQuest(el){
+  var q = QUESTS[state.questIndex];
+  if (!q || questProgress(q) < q.target) return;
+  state.questIndex++;
+  sfx('level'); confetti(el);
+  toast('🎁 '+t('questDone'));
+  addCoins(q.coins, el);
+  addXP(q.xp, el);
+  if (state.questIndex < QUESTS.length) say(t('speechQuest')(QUESTS[state.questIndex].text[state.lang]));
+  renderQuest();
+}
+
+/* ================= MODALS ================= */
+function openModal(html){
+  $('modalRoot').innerHTML = '<div class="overlay" id="modalOverlay"><div class="modal" role="dialog" aria-modal="true">'+html+'</div></div>';
+  $('modalOverlay').addEventListener('click', function(e){ if (e.target.id==='modalOverlay') closeModal(); });
+  var c = $('modalCloseBtn');
+  if (c) c.addEventListener('click', closeModal);
+}
+function closeModal(){ $('modalRoot').innerHTML=''; }
+function modalHead(title){
+  return '<div class="modal-head"><h2>'+title+'</h2><button class="close-btn" id="modalCloseBtn" aria-label="'+t('close')+'">✕</button></div>';
+}
+var shopTab = 'seeds';
+function openShop(tab){
+  shopTab = tab || shopTab;
+  var cards = '';
+  if (shopTab==='seeds'){
+    cards = Object.keys(CROPS).map(function(k){
+      var c=CROPS[k], locked=state.level<c.lvl;
+      return '<div class="shop-card'+(locked?' locked':'')+'"><span class="sc-icon">'+cropSVG(k,2)+'</span>'
+        + '<h3>'+itemName(k)+'</h3><div class="sc-desc">'+t('seedDesc')(c)+(locked?'<br>🔒 '+t('unlockAt')+c.lvl:'')+'</div>'
+        + '<button class="btn small '+(state.selectedSeed===k&&!locked?'gold':'')+'" data-seed="'+k+'" '+(locked?'disabled':'')+'>'
+        + (locked ? t('needLevel')+' '+c.lvl : (state.selectedSeed===k ? t('selected') : t('select')+' · 🪙'+c.cost))+'</button></div>';
+    }).join('');
+  } else if (shopTab==='animals'){
+    cards = Object.keys(ANIMALS).map(function(k){
+      var a=ANIMALS[k], locked=state.level<a.lvl;
+      var owned = state.animals.filter(function(x){return x.type===k;}).length;
+      var full = state.animals.length>=8;
+      return '<div class="shop-card'+(locked?' locked':'')+'"><span class="sc-icon">'+animalSVG(k)+'</span>'
+        + '<h3>'+itemName(k)+(owned?' ×'+owned:'')+'</h3><div class="sc-desc">'+t('animalDesc')(a,itemName(a.product))+(locked?'<br>🔒 '+t('unlockAt')+a.lvl:'')+'</div>'
+        + '<button class="btn small gold" data-animal="'+k+'" '+((locked||full)?'disabled':'')+'>'
+        + (locked ? t('needLevel')+' '+a.lvl : t('buy')+' · 🪙 '+a.cost)+'</button></div>';
+    }).join('');
+  } else {
+    cards = Object.keys(DECOR).map(function(k){
+      var d=DECOR[k], locked=state.level<d.lvl, owned=state.decor[k]||0;
+      return '<div class="shop-card'+(locked?' locked':'')+'"><span class="sc-icon">'+decorSVG(k)+'</span>'
+        + '<h3>'+itemName(k)+(owned?' ×'+owned:'')+'</h3><div class="sc-desc">'+d.desc[state.lang]+'<br>✨ +'+d.beauty+' '+t('beautyPts')+(locked?'<br>🔒 '+t('unlockAt')+d.lvl:'')+'</div>'
+        + '<button class="btn small gold" data-decor="'+k+'" '+(locked?'disabled':'')+'>'
+        + (locked ? t('needLevel')+' '+d.lvl : t('buy')+' · 🪙 '+d.cost)+'</button></div>';
+    }).join('');
+  }
+  openModal(
+    modalHead('🛒 '+t('shopTitle'))
+    + '<div class="tabs">'
+    + '<button class="tab-btn'+(shopTab==='seeds'?' active':'')+'" data-tab="seeds">'+t('tabSeeds')+'</button>'
+    + '<button class="tab-btn'+(shopTab==='animals'?' active':'')+'" data-tab="animals">'+t('tabAnimals')+'</button>'
+    + '<button class="tab-btn'+(shopTab==='decor'?' active':'')+'" data-tab="decor">'+t('tabDecor')+'</button>'
+    + '</div><div class="shop-grid">'+cards+'</div>'
+  );
+  document.querySelectorAll('[data-tab]').forEach(function(b){
+    b.addEventListener('click', function(){ sfx('click'); openShop(b.dataset.tab); });
+  });
+  document.querySelectorAll('[data-seed]').forEach(function(b){
+    b.addEventListener('click', function(){
+      state.selectedSeed = b.dataset.seed; sfx('click');
+      renderSeeds(); renderField(); closeModal();
+      toast('🌱 '+t('selectedSeed')+itemName(state.selectedSeed));
+    });
+  });
+  document.querySelectorAll('[data-animal]').forEach(function(b){
+    b.addEventListener('click', function(){
+      var k=b.dataset.animal, a=ANIMALS[k];
+      if (state.animals.length>=8){ toast(state.lang==='id'?'Kandang penuh (maks 8 hewan)!':'The pen is full (max 8 animals)!'); return; }
+      if (!spendCoins(a.cost)) return;
+      state.animals.push({ type:k, state:'hungry', endsAt:0, total:0 });
+      state.stats.animalsBought++;
+      sfx('bleat'); toast('🎉 '+t('bought')(itemName(k)));
+      addXP(6, null);
+      renderAnimals(); renderQuest(); openShop('animals');
+    });
+  });
+  document.querySelectorAll('[data-decor]').forEach(function(b){
+    b.addEventListener('click', function(){
+      var k=b.dataset.decor, d=DECOR[k];
+      if (!spendCoins(d.cost)) return;
+      state.decor[k]=(state.decor[k]||0)+1;
+      state.stats.decorBought++;
+      sfx('level'); toast('✨ '+t('decorPlaced')(itemName(k)));
+      addXP(8, null);
+      renderDecor(); renderHUD(); renderQuest(); openShop('decor');
+    });
+  });
+}
+function openBarn(){
+  var ids = Object.keys(state.inventory).filter(function(k){ return state.inventory[k]>0; });
+  var rows = ids.length ? ids.map(function(k){
+    var sell = CROPS[k] ? CROPS[k].sell : PRODUCTS[k].sell;
+    return '<div class="inv-row"><span class="inv-icon">'+itemSVG(k)+'</span>'
+      + '<span><span class="inv-name">'+itemName(k)+'</span><br><span class="inv-sub">'+t('sellPrice')(sell)+'</span></span>'
+      + '<span class="inv-qty">×'+state.inventory[k]+'</span>'
+      + '<button class="btn small gold" data-sell1="'+k+'">'+t('sellOne')+'</button>'
+      + '<button class="btn small" data-sellall="'+k+'">'+t('sellAll')+'</button></div>';
+  }).join('') : '<div class="empty-note">🧺 '+t('barnEmpty')+'</div>';
+  openModal(
+    modalHead('🧺 '+t('barnTitle'))
+    + '<p class="sub" style="font-weight:700;color:#8a6a45;margin:0 0 12px;">'+t('barnSub')+'</p>'
+    + '<div class="feed-box"><span style="width:44px;height:44px;display:block;">'+feedSVG()+'</span>'
+    + '<span class="fb-text">'+t('feedInfo')(state.feed, invCount('wheat'))+'</span>'
+    + '<button class="btn gold" id="makeFeedBtn" '+(invCount('wheat')>=2?'':'disabled')+'>'+t('makeFeed')+'</button></div>'
+    + rows
+  );
+  var mf = $('makeFeedBtn');
+  if (mf) mf.addEventListener('click', function(){
+    if (invCount('wheat')<2){ toast(t('needWheat')); sfx('error'); return; }
+    addInv('wheat',-2); state.feed+=3;
+    sfx('feed'); toast('🌾 '+t('feedMade'));
+    renderHUD(); renderOrders(); openBarn();
+  });
+  document.querySelectorAll('[data-sell1]').forEach(function(b){
+    b.addEventListener('click', function(){ sellItem(b.dataset.sell1, 1); });
+  });
+  document.querySelectorAll('[data-sellall]').forEach(function(b){
+    b.addEventListener('click', function(){ sellItem(b.dataset.sellall, invCount(b.dataset.sellall)); });
+  });
+}
+function sellItem(id, qty){
+  if (qty<=0 || invCount(id)<qty) return;
+  var sell = CROPS[id] ? CROPS[id].sell : PRODUCTS[id].sell;
+  addInv(id,-qty);
+  sfx('coin');
+  addCoins(sell*qty, null);
+  toast('🪙 +'+(sell*qty)+' — '+itemName(id)+' ×'+qty);
+  renderOrders(); openBarn();
+}
+function openHelp(){
+  var steps = t('helpSteps').map(function(s,i){
+    return '<div class="help-step"><span class="num">'+(i+1)+'</span><p>'+s+'</p></div>';
+  }).join('');
+  openModal(modalHead('❓ '+t('helpTitle')) + steps);
+}
+
+/* ================= TICK ================= */
+var lastWaterAt = Date.now();
+function tick(){
+  if (!state.started) return;
+  var now = Date.now(), fieldDirty=false, animalDirty=false;
+  state.plots.forEach(function(p){
+    if (p.state==='growing' && now>=p.endsAt){
+      p.state='ready'; fieldDirty=true;
+      sfx('ready'); toast('🌾 '+t('cropReady')(itemName(p.crop)));
+    }
+  });
+  state.animals.forEach(function(a){
+    if (a.state==='producing' && now>=a.endsAt){
+      a.state='ready'; animalDirty=true;
+      sfx('ready'); toast('✨ '+t('productReady')(itemName(ANIMALS[a.type].product)));
+    }
+  });
+  if (now-lastWaterAt>=15000){
+    lastWaterAt=now;
+    if (state.water<state.waterMax){ state.water++; renderHUD(); }
+  }
+  /* light in-place timer updates */
+  document.querySelectorAll('.plot').forEach(function(el){
+    var p = state.plots[parseInt(el.dataset.idx,10)];
+    if (!p || p.state!=='growing') return;
+    var total=CROPS[p.crop].time*1000;
+    var prog=Math.min(1, 1-(p.endsAt-now)/total);
+    var bar=el.querySelector('.p-prog i'), time=el.querySelector('.p-time');
+    if (bar) bar.style.width=(prog*100)+'%';
+    if (time) time.textContent=fmtTime(Math.max(0,Math.ceil((p.endsAt-now)/1000)));
+    var stage = prog<0.35?0:1;
+    if (el.dataset.stage!==String(stage)){
+      el.dataset.stage=String(stage);
+      var svg=el.querySelector('.crop-svg');
+      if (svg) svg.outerHTML=cropSVG(p.crop,stage);
+    }
+  });
+  document.querySelectorAll('.animal').forEach(function(el){
+    var a = state.animals[parseInt(el.dataset.idx,10)];
+    if (!a || a.state!=='producing') return;
+    var prog=Math.min(1, 1-(a.endsAt-now)/(a.total*1000));
+    var bar=el.querySelector('.a-prog i'), time=el.querySelector('.a-time');
+    if (bar) bar.style.width=(prog*100)+'%';
+    if (time) time.textContent=fmtTime(Math.max(0,Math.ceil((a.endsAt-now)/1000)));
+  });
+  if (fieldDirty) renderField();
+  if (animalDirty) renderAnimals();
+}
+
+/* ================= INIT ================= */
+function setLang(lang){
+  state.lang = lang;
+  if (CROPS[state.selectedSeed].lvl > state.level) state.selectedSeed='wheat';
+  renderAll();
+  if (!state.started) say(t('speechStart'));
+}
+function init(){
+  $('coinIcon').innerHTML = coinSVG();
+  $('waterIcon').innerHTML = dropSVG();
+  $('feedIcon').innerHTML = feedSVG();
+  $('questIcon').innerHTML = starSVG();
+  $('orderIcon').innerHTML = navIcon('order');
+  $('beautyIcon').innerHTML = flowerIconSVG();
+  $('barnArt').innerHTML = barnSVG();
+  $('mascotBtn').innerHTML = mascotSVG();
+  $('startMascot').innerHTML = mascotSVG();
+  document.querySelectorAll('[data-icon]').forEach(function(el){ el.innerHTML = navIcon(el.dataset.icon); });
+
+  state.orders = [
+    { customer:CUSTOMERS[0], items:[{id:'wheat',qty:3}], coins:34, xp:10 },
+    { customer:CUSTOMERS[1], items:[{id:'carrot',qty:2}], coins:40, xp:8 },
+    { customer:CUSTOMERS[2], items:[{id:'goatMilk',qty:1}], coins:35, xp:6 }
+  ];
+  renderAll();
+  say(t('speechStart'));
+
+  $('langIdBtn').addEventListener('click', function(){ setLang('id'); sfx('click'); });
+  $('langEnBtn').addEventListener('click', function(){ setLang('en'); sfx('click'); });
+  $('langBtn').addEventListener('click', function(){ setLang(state.lang==='id'?'en':'id'); sfx('click'); });
+  $('soundBtn').addEventListener('click', function(){
+    state.sound=!state.sound;
+    $('soundBtn').textContent = state.sound ? '🔊' : '🔇';
+    if (state.sound) sfx('click');
+  });
+  $('playBtn').addEventListener('click', function(){
+    state.started=true;
+    document.body.classList.remove('locked');
+    $('startScreen').classList.add('hidden');
+    sfx('bleat');
+    say(t('speechStart'));
+    setTimeout(function(){ toast('🐐 MEE Village — One bleat. Everyone heard it.'); }, 350);
+  });
+  $('mascotBtn').addEventListener('click', function(){
+    var btn=$('mascotBtn');
+    btn.classList.remove('jump'); void btn.offsetWidth; btn.classList.add('jump');
+    sfx('bleat');
+    var phrases=t('speechPhrases');
+    say(phrases[state.speechIdx % phrases.length]);
+    state.speechIdx++;
+  });
+  $('plantAllBtn').addEventListener('click', function(){
+    var planted=0;
+    state.plots.forEach(function(p,idx){
+      if (p.state==='empty' && state.coins>=CROPS[state.selectedSeed].cost){
+        if (plantPlot(idx,null,true)) planted++;
+      }
+    });
+    if (planted>0){ sfx('plant'); toast('🌱 '+planted+' × '+itemName(state.selectedSeed)); }
+    else if (!state.plots.some(function(p){return p.state==='empty';})) toast(state.lang==='id'?'Tidak ada petak kosong!':'No empty plots!');
+    else toast(t('notEnoughCoins'));
+    renderField(); renderQuest();
+  });
+  $('harvestAllBtn').addEventListener('click', function(){
+    var n=0;
+    state.plots.forEach(function(p,idx){ if (p.state==='ready' && harvestPlot(idx,null,true)) n++; });
+    if (n>0){ sfx('harvest'); toast('🧺 '+t('harvested')+' ×'+n); confetti($('field')); }
+    else toast(state.lang==='id'?'Belum ada tanaman siap panen.':'No crops ready to harvest yet.');
+    renderField(); renderOrders(); renderQuest();
+  });
+  $('shopBtn').addEventListener('click', function(){ sfx('click'); openShop('seeds'); });
+  $('decorShopBtn').addEventListener('click', function(){ sfx('click'); openShop('decor'); });
+  $('barnBtn').addEventListener('click', function(){ sfx('click'); openBarn(); });
+  $('helpBtn').addEventListener('click', function(){ sfx('click'); openHelp(); });
+  $('ordersBtn').addEventListener('click', function(){
+    sfx('click');
+    $('ordersPanel').scrollIntoView({behavior:'smooth', block:'center'});
+  });
+  $('questBtn').addEventListener('click', function(){
+    sfx('click');
+    $('questPanel').scrollIntoView({behavior:'smooth', block:'center'});
+  });
+  document.addEventListener('keydown', function(e){
+    if (e.key==='Escape') closeModal();
+  });
+  setInterval(tick, 300);
+}
+init();
+</script>
+</body>
+</html>
